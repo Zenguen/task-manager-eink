@@ -84,6 +84,8 @@ Estados: `HOME` (Início), `TASKS`, `EVENTS`, `NOTES`, `READ_NOTE` e `HELP` (ite
 
 ### HOME (Início)
 
+> Substituída pela spec 04 (`docs/specs/04-inicio-resumo-do-dia.md`): o Início virou o resumo do dia. O texto abaixo fica como histórico.
+
 Três seções, cada uma com um título selecionável e até 3 itens:
 
 - **Tarefas (N pendentes):** as 3 primeiras pendentes.
@@ -138,6 +140,7 @@ A vantagem da parcial na S3 em retrato é não piscar a tela inteira, e não a v
 - `abrir <id>`: abre a nota em READ_NOTE.
 - `voltar`: o mesmo que `BACK`.
 - `page <1-4>` passa a usar a ordem Início, Tarefas, Eventos, Notas.
+- `teste-tela`: diagnóstico de riscos. Mostra 5 s cada: (1) preto e (2) cinza médio direto no framebuffer físico, sem a rotação; (3) preto passando pela rotação do retrato. Risco em 1 e 2 = tela/placa (ou biblioteca); só em 3 = nosso código. Depois, atualização completa normal. Mensagens `[TESTE] ...` no Serial.
 
 ## 6. Relógio e bateria
 

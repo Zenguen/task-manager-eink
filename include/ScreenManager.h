@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <set>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "HelpText.h"
 #include "InputService.h"
 #include "NoteManager.h"
+#include "NoteView.h"
 #include "Screen.h"
 #include "TaskManager.h"
 #include "TextLayout.h"
@@ -27,7 +29,8 @@ public:
         NAV,           // navegação: redesenha na hora
         TYPING,        // digitação no rodapé: espera 300 ms
         DATA,          // dados mudaram por comando: espera 1 s
-        FULL_REFRESH   // "refresh": completa na hora
+        FULL_REFRESH,  // "refresh": completa na hora
+        SCREEN_TEST    // "teste-tela": padrões de diagnóstico, depois completa
     };
 
     static const size_t MAX_LINE = 300;
@@ -129,6 +132,8 @@ private:
     mutable std::vector<Row> helpCache;  // linhas da ajuda (dependem só da fonte)
     std::string lineBuf;
     std::string footerMsg;
+    std::set<int> noteFlipped;  // checklist volátil da nota aberta (spec 05)
+    std::string noteSnapshot;   // texto da nota quando foi aberta: se mudar, o estado volátil some
 
     // ---------- Listas ----------
     std::vector<const Task *> visibleTasks() const {
@@ -153,11 +158,11 @@ private:
     std::vector<Item> items(State st) const {
         std::vector<Item> out;
         switch (st) {
-        case HOME:
-            out.push_back(Item(ITEM_SECTION, TASKS));
-            out.push_back(Item(ITEM_SECTION, EVENTS));
-            out.push_back(Item(ITEM_SECTION, NOTES));
+        case HOME: {
+            std::vector<HomeLine> lines = homeLines();
+            for (size_t i = 0; i < lines.size(); i++) if (lines[i].item.kind != ITEM_NONE) out.push_back(lines[i].item);
             break;
+        }
         case TASKS: {
             out.push_back(Item(ITEM_FILTER));
             std::vector<const Task *> l = visibleTasks();
@@ -178,10 +183,10 @@ private:
         return out;
     }
 
-    std::vector<std::string> noteLines() const {
+    std::vector<NoteView::Line> noteLines() const {
         const Note *n = notes.getNote(openNote);
-        if (!n || n->content.empty()) return std::vector<std::string>();
-        return TextLayout::wrap(measure, n->content, Screen::CONTENT_TEXT_W);
+        if (!n || n->content.empty()) return std::vector<NoteView::Line>();
+        return NoteView::layout(n->content, measure, tasks, events, now.date, noteFlipped);
     }
 
     // Depois de uma mudança na lista: mantém o cursor no mesmo item (pelo id) ou na mesma posição
@@ -200,6 +205,10 @@ private:
     void resyncAll() {
         for (int st = 0; st < STATE_COUNT; st++) resync(static_cast<State>(st));
         if (current == READ_NOTE && !notes.getNote(openNote)) current = NOTES;
+        const Note *n = notes.getNote(openNote);
+        if (n && n->content != noteSnapshot) { noteFlipped.clear(); noteSnapshot = n->content; }
+        int total = (int)noteLines().size();
+        if (sel[READ_NOTE] >= total) sel[READ_NOTE] = std::max(0, total - 1);
     }
 
     // Ajusta a rolagem para o item selecionado caber nas 15 linhas
@@ -217,6 +226,20 @@ private:
 
     // ---------- Navegação ----------
     Change move(int delta, bool wrap) {
+        if (current == READ_NOTE) {  // nota com itens marcáveis: cursor por linha
+            std::vector<NoteView::Line> lines = noteLines();
+            if (NoteView::interactive(lines)) {
+                int n = (int)lines.size();
+                int s = sel[READ_NOTE] + delta;
+                if (wrap && s >= n) s = 0;
+                s = std::max(0, std::min(n - 1, s));
+                if (s == sel[READ_NOTE]) return NO_CHANGE;
+                sel[READ_NOTE] = s;
+                if (s < top[READ_NOTE]) top[READ_NOTE] = s;
+                if (s >= top[READ_NOTE] + Screen::CONTENT_ROWS) top[READ_NOTE] = s - Screen::CONTENT_ROWS + 1;
+                return NAV;
+            }
+        }
         if (current == READ_NOTE || current == HELP) {  // textos: rolam uma linha
             int total = current == HELP ? (int)helpRows().size() : (int)noteLines().size();
             int maxTop = std::max(0, total - Screen::CONTENT_ROWS);
@@ -268,6 +291,9 @@ private:
         if (!notes.getNote(id)) return NO_CHANGE;
         openNote = id;
         top[READ_NOTE] = 0;
+        sel[READ_NOTE] = 0;
+        noteFlipped.clear();  // checklist volta ao que está no texto
+        noteSnapshot = notes.getNote(id)->content;
         current = READ_NOTE;
         // Na volta, o cursor de Notas fica nesta nota
         selKey[NOTES] = Item(ITEM_NOTE, id);
@@ -276,8 +302,9 @@ private:
     }
 
     Change select() {
+        if (current == READ_NOTE) return selectInNote();
         std::vector<Item> l = items(current);
-        if (current == READ_NOTE || current == HELP || l.empty()) return NO_CHANGE;
+        if (current == HELP || l.empty()) return NO_CHANGE;
         const Item &it = l[sel[current]];
         switch (it.kind) {
         case ITEM_SECTION: return goTo(static_cast<State>(it.id));
@@ -288,11 +315,43 @@ private:
             return NAV;
         case ITEM_TASK:
             if (!tasks.toggleTask(it.id)) return NO_CHANGE;
+            if (current == HOME) {  // a tarefa some do Início: avisa no rodapé
+                char buf[48];
+                snprintf(buf, sizeof(buf), "[OK] Tarefa #%u concluída.", (unsigned)it.id);
+                footerMsg = buf;
+            }
             resyncAll();
             return NAV;
+        case ITEM_EVENT:  // no Início: abre Eventos com o cursor no evento
+            if (current != HOME) return NO_CHANGE;
+            evFilter = FILTER_ALL;
+            selKey[EVENTS] = it;
+            return goTo(EVENTS);
         case ITEM_NOTE: return openNoteId(it.id);
         default: return NO_CHANGE;
         }
+    }
+
+    Change selectInNote() {
+        std::vector<NoteView::Line> lines = noteLines();
+        if (sel[READ_NOTE] >= (int)lines.size()) return NO_CHANGE;
+        const NoteView::Line &ln = lines[sel[READ_NOTE]];
+        if (ln.action == NoteView::CHECK) {
+            int k = (int)ln.ref;
+            if (noteFlipped.count(k)) noteFlipped.erase(k);
+            else noteFlipped.insert(k);
+            return NAV;
+        }
+        if (ln.action == NoteView::TASK) {
+            if (!tasks.toggleTask(ln.ref)) return NO_CHANGE;
+            const Task *t = findTask(ln.ref);
+            char buf[48];
+            snprintf(buf, sizeof(buf), "[OK] Tarefa #%u %s.", (unsigned)ln.ref, t && t->completed ? "concluída" : "reaberta");
+            footerMsg = buf;
+            resyncAll();
+            return NAV;
+        }
+        return NO_CHANGE;
     }
 
     std::vector<std::string> allContexts() const {
@@ -351,6 +410,7 @@ private:
             if (cmd == "ok")     { select(); return NAV; }
             if (cmd == "voltar") { back(); return NAV; }
             if (cmd == "refresh") return FULL_REFRESH;
+            if (cmd == "teste-tela") { footerMsg = "[OK] Teste da tela feito. Veja o Serial."; return SCREEN_TEST; }
             if (cmd == "help" || cmd == "ajuda") {
                 commands.execute(cmd);  // também imprime no Serial
                 if (current != HELP) beforeHelp = current;
@@ -408,7 +468,7 @@ private:
             out = Item(ITEM_NOTE, openNote);
             return true;
         }
-        if (current != TASKS && current != EVENTS && current != NOTES) return false;
+        if (current != HOME && current != TASKS && current != EVENTS && current != NOTES) return false;
         std::vector<Item> l = items(current);
         if (l.empty()) return false;
         out = l[sel[current]];
@@ -492,9 +552,11 @@ private:
         if (current == READ_NOTE) {
             const Note *n = notes.getNote(openNote);
             std::string pos;
-            int total = (int)noteLines().size();
-            if (total > Screen::CONTENT_ROWS) {
-                snprintf(buf, sizeof(buf), "linha %d de %d", top[READ_NOTE] + 1, total);
+            std::vector<NoteView::Line> lines = noteLines();
+            int total = (int)lines.size();
+            bool cursor = NoteView::interactive(lines);
+            if (total > Screen::CONTENT_ROWS || cursor) {
+                snprintf(buf, sizeof(buf), "linha %d de %d", (cursor ? sel[READ_NOTE] : top[READ_NOTE]) + 1, total);
                 pos = buf;
             }
             headerRow(s.rows[Screen::HEADER_2], n ? n->title : "", pos, true);
@@ -526,33 +588,89 @@ private:
         return buf;
     }
 
-    void buildHome(Screen &s) const {
-        int r = 0;
-        const int perSection = 3;
+    // ---------- Início: resumo do dia (spec 04) ----------
+    struct HomeLine {
+        Row row;
+        Item item;  // ITEM_NONE: linha que o cursor pula
+        HomeLine(const Row &r = Row(), Item i = Item()) : row(r), item(i) {}
+    };
 
+    // "amanhã", "sex 11/12" (2 a 6 dias) ou "N d"
+    std::string soonLabel(long days, const SimpleDate &d) const {
+        if (days < 2 || days > 6) return daysLabel(days);
+        static const char *wd[] = {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"};
+        char buf[24];
+        snprintf(buf, sizeof(buf), "%s %02d/%02d", wd[d.weekday()], d.day, d.month);
+        return buf;
+    }
+
+    // As 15 linhas do Início, com o item de cada uma. Fonte única para a tela e para o cursor.
+    std::vector<HomeLine> homeLines() const {
+        std::vector<HomeLine> out;
+        const RowStyle T = RowStyle::TITLE, M = RowStyle::MUTED;
+        const int maxToday = 3, maxSoon = 3;
+
+        std::vector<EventManager::DatedEvent> today, soon;
+        for (const auto &de : events.sortedByProximity(now.date)) {
+            if (de.first == 0) today.push_back(de);
+            else if (de.first > 0 && (int)soon.size() < maxSoon) soon.push_back(de);
+        }
+
+        // Hoje
+        out.push_back(HomeLine(contentRow("Hoje", today.empty() ? "" : plural((int)today.size(), "evento", "eventos"),
+                                          false, T)));
+        if (today.empty()) out.push_back(HomeLine(contentRow("(nada marcado para hoje)", "", false, M)));
+        for (int i = 0; i < (int)today.size(); i++) {
+            if (i == maxToday - 1 && (int)today.size() > maxToday) {
+                out.push_back(HomeLine(contentRow("+" + plural((int)today.size() - i, "hoje", "hoje"), "", false, M)));
+                break;
+            }
+            const Event *e = today[i].second;
+            out.push_back(HomeLine(contentRow(std::string(e->annual ? "* " : "") + e->title), Item(ITEM_EVENT, e->id)));
+        }
+        out.push_back(HomeLine());
+
+        // Próximos
+        out.push_back(HomeLine(contentRow("Próximos", "", false, T), Item(ITEM_SECTION, EVENTS)));
+        if (soon.empty()) out.push_back(HomeLine(contentRow("(nenhum)", "", false, M)));
+        for (size_t i = 0; i < soon.size(); i++) {
+            const Event *e = soon[i].second;
+            SimpleDate d = EventManager::nextOccurrence(*e, now.date);
+            out.push_back(HomeLine(contentRow(std::string(e->annual ? "* " : "") + e->title, soonLabel(soon[i].first, d)),
+                                   Item(ITEM_EVENT, e->id)));
+        }
+        out.push_back(HomeLine());
+
+        // Tarefas: usam o que sobra até a linha vazia antes de Notas
         std::vector<const Task *> pending;
         for (const auto &t : tasks.getTasks()) if (!t.completed) pending.push_back(&t);
-        s.content(r++) = contentRow("Tarefas", plural((int)pending.size(), "pendente", "pendentes"), sel[HOME] == 0,
-                                    RowStyle::TITLE);
-        if (pending.empty()) s.content(r++) = contentRow("(nenhuma)", "", false, RowStyle::MUTED);
-        for (int i = 0; i < (int)pending.size() && i < perSection; i++) s.content(r++) = contentRow(pending[i]->title);
-        r++;
-
-        std::vector<EventManager::DatedEvent> upcoming;
-        for (const auto &de : events.sortedByProximity(now.date)) if (de.first >= 0) upcoming.push_back(de);
-        s.content(r++) = contentRow("Eventos", plural((int)upcoming.size(), "próximo", "próximos"), sel[HOME] == 1,
-                                    RowStyle::TITLE);
-        if (upcoming.empty()) s.content(r++) = contentRow("(nenhum)", "", false, RowStyle::MUTED);
-        for (int i = 0; i < (int)upcoming.size() && i < perSection; i++) {
-            const Event *e = upcoming[i].second;
-            s.content(r++) = contentRow(std::string(e->annual ? "* " : "") + e->title, daysLabel(upcoming[i].first));
+        out.push_back(HomeLine(contentRow("Tarefas", plural((int)pending.size(), "pendente", "pendentes"), false, T),
+                               Item(ITEM_SECTION, TASKS)));
+        const int avail = Screen::CONTENT_ROWS - 2 - (int)out.size();  // reserva a linha vazia e Notas
+        if (pending.empty()) out.push_back(HomeLine(contentRow("(nenhuma)", "", false, M)));
+        for (int i = 0; i < (int)pending.size() && i < avail; i++) {
+            if (i == avail - 1 && (int)pending.size() > avail) {
+                out.push_back(HomeLine(contentRow("+" + plural((int)pending.size() - i, "tarefa", "tarefas"), "", false, M)));
+                break;
+            }
+            out.push_back(HomeLine(contentRow("[  ] " + pending[i]->title), Item(ITEM_TASK, pending[i]->id)));
         }
-        r++;
 
-        const std::vector<Note> &nl = notes.getNotes();
-        s.content(r++) = contentRow("Notas", plural((int)nl.size(), "nota", "notas"), sel[HOME] == 2, RowStyle::TITLE);
-        if (nl.empty()) s.content(r++) = contentRow("(nenhuma)", "", false, RowStyle::MUTED);
-        for (int i = 0; i < (int)nl.size() && i < perSection; i++) s.content(r++) = contentRow(nl[i].title);
+        // Notas na última linha
+        while ((int)out.size() < Screen::CONTENT_ROWS - 1) out.push_back(HomeLine());
+        out.push_back(HomeLine(contentRow("Notas", plural((int)notes.getNotes().size(), "nota", "notas"), false, T),
+                               Item(ITEM_SECTION, NOTES)));
+        return out;
+    }
+
+    void buildHome(Screen &s) const {
+        std::vector<HomeLine> lines = homeLines();
+        std::vector<Item> l = items(HOME);
+        Item cur = l.empty() ? Item() : l[std::min(sel[HOME], (int)l.size() - 1)];
+        for (int i = 0; i < (int)lines.size() && i < Screen::CONTENT_ROWS; i++) {
+            s.content(i) = lines[i].row;
+            s.content(i).selected = lines[i].item.kind != ITEM_NONE && lines[i].item == cur;
+        }
     }
 
     void buildList(Screen &s) const {
@@ -639,10 +757,13 @@ private:
     }
 
     void buildReadNote(Screen &s) const {
-        std::vector<std::string> lines = noteLines();
+        std::vector<NoteView::Line> lines = noteLines();
         if (lines.empty()) { s.content(0) = Row("(sem conteúdo)", "", false, RowStyle::MUTED); return; }
-        for (int r = 0; r < Screen::CONTENT_ROWS && top[READ_NOTE] + r < (int)lines.size(); r++)
-            s.content(r) = Row(lines[top[READ_NOTE] + r]);
+        const bool cursor = NoteView::interactive(lines);
+        for (int r = 0; r < Screen::CONTENT_ROWS && top[READ_NOTE] + r < (int)lines.size(); r++) {
+            const NoteView::Line &ln = lines[top[READ_NOTE] + r];
+            s.content(r) = Row(ln.text, "", cursor && top[READ_NOTE] + r == sel[READ_NOTE], ln.style);
+        }
     }
 
     void buildFooter(Screen &s) const {

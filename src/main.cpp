@@ -7,8 +7,10 @@
 #include "NoteManager.h"
 #include "EventManager.h"
 #include "Clock.h"
+#include "Battery.h"
 #include "Ui.h"
-#include "SerialCommands.h"
+#include "CommandProcessor.h"
+#include "ScreenManager.h"
 #include "InputService.h"
 
 #ifndef BOARD_HAS_PSRAM
@@ -23,28 +25,46 @@ LittleFsStorage storage;
 TaskManager taskMgr(storage);
 NoteManager noteMgr(storage);
 EventManager eventMgr(storage);
-Ui ui(taskMgr, noteMgr, eventMgr);
-SerialCommands commands(taskMgr, noteMgr, eventMgr, ui);
+Renderer renderer;
+CommandProcessor commands(
+    taskMgr, noteMgr, eventMgr, [](const std::string &s) { Serial.print(s.c_str()); },
+    []() { return Clock::today(); }, [](const SimpleDate &d) { Clock::setToday(d); });
+ScreenManager screens(taskMgr, noteMgr, eventMgr, commands, renderer.measurer());
+RefreshPolicy refreshPolicy;
 Button2 navButton;
 AnsiInputParser serialInput;  // modo híbrido: setas/Enter/Esc/texto vindos do PC
 
 bool redrawPending = false;
+bool forceFull = false;
 uint32_t redrawAt = 0;
-int lastRenderedDay = -1;
-uint32_t lastDayCheck = 0;
+int battery = -1;
+uint32_t lastBatteryRead = 0;
+uint32_t lastClockCheck = 0;
 
 // Agenda um redesenho. O atraso junta várias mudanças seguidas num só refresh do e-paper.
 void requestRedraw(uint32_t delayMs) {
+    uint32_t at = millis() + delayMs;
+    if (!redrawPending || (int32_t)(at - redrawAt) < 0) redrawAt = at;
     redrawPending = true;
-    redrawAt = millis() + delayMs;
 }
 
 void render() {
-    SimpleDate today = Clock::today();
-    ui.render(today);
-    lastRenderedDay = today.day;
     redrawPending = false;
-    Serial.println("[EPD] Tela atualizada.");
+    Screen s = screens.build(battery);
+    RefreshPolicy::Decision d = refreshPolicy.decide(s, forceFull);
+    forceFull = false;
+    renderer.draw(s, d);
+}
+
+// Atrasos da spec 01, item 4
+void onChange(ScreenManager::Change c) {
+    switch (c) {
+    case ScreenManager::NAV:          requestRedraw(0); break;
+    case ScreenManager::TYPING:       requestRedraw(300); break;
+    case ScreenManager::DATA:         requestRedraw(1000); break;
+    case ScreenManager::FULL_REFRESH: forceFull = true; requestRedraw(0); break;
+    default: break;
+    }
 }
 
 void setupButton() {
@@ -52,40 +72,16 @@ void setupButton() {
     navButton.setLongClickTime(700);
     navButton.setClickHandler([](Button2 &) {
         Serial.println("[BTN] clique -> proximo item");
-        ui.nextItem();
-        requestRedraw(0);
+        onChange(screens.buttonClick());
     });
     navButton.setDoubleClickHandler([](Button2 &) {
-        Serial.println("[BTN] duplo clique -> proxima pagina");
-        ui.nextPage();
-        requestRedraw(0);
+        Serial.println("[BTN] duplo clique -> proxima secao");
+        onChange(screens.handle(InputEvent(InputType::RIGHT)));
     });
     navButton.setLongClickDetectedHandler([](Button2 &) {
-        Serial.println("[BTN] segurar -> acao");
-        if (ui.action()) requestRedraw(0);
+        Serial.println("[BTN] segurar -> selecionar");
+        onChange(screens.handle(InputEvent(InputType::SELECT)));
     });
-}
-
-// Um evento de entrada (do PC hoje; teclado e roda no futuro). Veja docs/specs/00-fundacao.md.
-void handleInput(const InputEvent &ev) {
-    switch (ev.type) {
-    case InputType::UP:    ui.prevItem(); requestRedraw(0); break;
-    case InputType::DOWN:  ui.nextItem(); requestRedraw(0); break;
-    case InputType::LEFT:  ui.prevPage(); requestRedraw(0); break;
-    case InputType::RIGHT: ui.nextPage(); requestRedraw(0); break;
-    case InputType::SELECT:
-        if (ui.action()) requestRedraw(0);
-        break;
-    case InputType::BACK:
-        if (!commands.lineEmpty()) Serial.println("[OK] Linha apagada.");
-        commands.clearLine();
-        break;
-    case InputType::CHAR:
-        // Enter com a linha vazia = selecionar; com texto = executar o comando
-        if (ev.ch == '\n' && commands.lineEmpty()) { handleInput(InputEvent(InputType::SELECT)); break; }
-        if (commands.feed(ev.ch)) requestRedraw(1000);  // mudanças de dados esperam 1s para juntar comandos
-        break;
-    }
 }
 
 void pollSerialInput() {
@@ -94,19 +90,30 @@ void pollSerialInput() {
     uint32_t now = millis();
     while (Serial.available()) serialInput.feed(static_cast<uint8_t>(Serial.read()), now, events);
     serialInput.tick(now, events);
-    for (size_t i = 0; i < events.size(); i++) handleInput(events[i]);
+    for (size_t i = 0; i < events.size(); i++) onChange(screens.handle(events[i]));
+}
+
+// Relógio: o minuto mudou -> linha 1 do cabeçalho (parcial); o dia mudou -> completa
+void checkClock() {
+    DateTime before = screens.getNow();
+    DateTime now = Clock::now();
+    if (now.minute == before.minute && now.hour == before.hour && now.date == before.date) return;
+    screens.setNow(now);
+    if (!(now.date == before.date)) forceFull = true;
+    requestRedraw(0);
 }
 
 void setup() {
     Serial.begin(115200);
     delay(1500);
 
-    if (!ui.begin()) {
-        Serial.println("[EPD] Falha ao alocar framebuffer na PSRAM!");
+    if (!renderer.begin()) {
+        Serial.println("[EPD] Falha ao alocar os buffers na PSRAM!");
         while (true) delay(1000);
     }
 
     Clock::init();
+    Battery::init();
     LittleFsStorage::init();
 
     taskMgr.loadFromFile();
@@ -117,24 +124,29 @@ void setup() {
 
     Serial.printf("\nTarefas: %u | Notas: %u | Eventos: %u\n",
                   (unsigned)taskMgr.count(), (unsigned)noteMgr.count(), (unsigned)eventMgr.count());
-    commands.printHelp();
+    Serial.print(CommandProcessor::helpText());
 
+    screens.setNow(Clock::now());
+    battery = Battery::percent();
+    lastBatteryRead = millis();
     render();
 }
 
 void loop() {
     navButton.loop();
-
-    // Navegação redesenha na hora; mudanças de dados esperam 1s (para juntar vários comandos)
     pollSerialInput();
 
-    if (redrawPending && (int32_t)(millis() - redrawAt) >= 0) render();
-
-    // Virou o dia: atualiza data e contagem de dias dos eventos
-    if (millis() - lastDayCheck > 60 * 1000) {
-        lastDayCheck = millis();
-        if (Clock::today().day != lastRenderedDay) requestRedraw(0);
+    if (millis() - lastClockCheck > 1000) {
+        lastClockCheck = millis();
+        checkClock();
     }
+    if (millis() - lastBatteryRead > 5UL * 60 * 1000) {
+        lastBatteryRead = millis();
+        int b = Battery::percent();
+        if (b != battery) { battery = b; requestRedraw(0); }
+    }
+
+    if (redrawPending && (int32_t)(millis() - redrawAt) >= 0) render();
 
     delay(5);
 }

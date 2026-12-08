@@ -125,7 +125,7 @@ O `Renderer` guarda a última `Screen` desenhada. A cada redesenho:
    - mudança de dados por comando: 1 s depois (como hoje).
 5. Relógio: uma atualização parcial da linha 1 do cabeçalho quando o minuto muda. Virada do dia: completa.
 
-Memória: o buffer da faixa parcial é no máximo 270 linhas × 540 px / 2 = 73 KB, alocado na PSRAM uma vez, além dos dois buffers de ~260 KB que já existem.
+Memória: o buffer da faixa parcial tem 480 × 540 px / 2 = ~130 KB (faixa de até 480 px; acima disso vira completa), alocado na PSRAM uma vez, além dos dois buffers de ~260 KB que já existem.
 
 ## 5. Comandos novos
 

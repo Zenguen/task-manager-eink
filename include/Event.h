@@ -37,6 +37,13 @@ struct SimpleDate {
     bool operator==(const SimpleDate &o) const { return year == o.year && month == o.month && day == o.day; }
 };
 
+// Data + hora (minutos), vinda do RTC
+struct DateTime {
+    SimpleDate date;
+    int hour, minute;
+    DateTime(const SimpleDate &d = SimpleDate(), int h = 0, int m = 0) : date(d), hour(h), minute(m) {}
+};
+
 struct Event {
     uint32_t id;
     std::string title;

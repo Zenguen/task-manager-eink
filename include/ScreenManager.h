@@ -153,11 +153,11 @@ private:
     std::vector<Item> items(State st) const {
         std::vector<Item> out;
         switch (st) {
-        case HOME:
-            out.push_back(Item(ITEM_SECTION, TASKS));
-            out.push_back(Item(ITEM_SECTION, EVENTS));
-            out.push_back(Item(ITEM_SECTION, NOTES));
+        case HOME: {
+            std::vector<HomeLine> lines = homeLines();
+            for (size_t i = 0; i < lines.size(); i++) if (lines[i].item.kind != ITEM_NONE) out.push_back(lines[i].item);
             break;
+        }
         case TASKS: {
             out.push_back(Item(ITEM_FILTER));
             std::vector<const Task *> l = visibleTasks();
@@ -288,8 +288,18 @@ private:
             return NAV;
         case ITEM_TASK:
             if (!tasks.toggleTask(it.id)) return NO_CHANGE;
+            if (current == HOME) {  // a tarefa some do Início: avisa no rodapé
+                char buf[48];
+                snprintf(buf, sizeof(buf), "[OK] Tarefa #%u concluída.", (unsigned)it.id);
+                footerMsg = buf;
+            }
             resyncAll();
             return NAV;
+        case ITEM_EVENT:  // no Início: abre Eventos com o cursor no evento
+            if (current != HOME) return NO_CHANGE;
+            evFilter = FILTER_ALL;
+            selKey[EVENTS] = it;
+            return goTo(EVENTS);
         case ITEM_NOTE: return openNoteId(it.id);
         default: return NO_CHANGE;
         }
@@ -408,7 +418,7 @@ private:
             out = Item(ITEM_NOTE, openNote);
             return true;
         }
-        if (current != TASKS && current != EVENTS && current != NOTES) return false;
+        if (current != HOME && current != TASKS && current != EVENTS && current != NOTES) return false;
         std::vector<Item> l = items(current);
         if (l.empty()) return false;
         out = l[sel[current]];
@@ -526,33 +536,89 @@ private:
         return buf;
     }
 
-    void buildHome(Screen &s) const {
-        int r = 0;
-        const int perSection = 3;
+    // ---------- Início: resumo do dia (spec 04) ----------
+    struct HomeLine {
+        Row row;
+        Item item;  // ITEM_NONE: linha que o cursor pula
+        HomeLine(const Row &r = Row(), Item i = Item()) : row(r), item(i) {}
+    };
 
+    // "amanhã", "sex 11/12" (2 a 6 dias) ou "N d"
+    std::string soonLabel(long days, const SimpleDate &d) const {
+        if (days < 2 || days > 6) return daysLabel(days);
+        static const char *wd[] = {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"};
+        char buf[24];
+        snprintf(buf, sizeof(buf), "%s %02d/%02d", wd[d.weekday()], d.day, d.month);
+        return buf;
+    }
+
+    // As 15 linhas do Início, com o item de cada uma. Fonte única para a tela e para o cursor.
+    std::vector<HomeLine> homeLines() const {
+        std::vector<HomeLine> out;
+        const RowStyle T = RowStyle::TITLE, M = RowStyle::MUTED;
+        const int maxToday = 3, maxSoon = 3;
+
+        std::vector<EventManager::DatedEvent> today, soon;
+        for (const auto &de : events.sortedByProximity(now.date)) {
+            if (de.first == 0) today.push_back(de);
+            else if (de.first > 0 && (int)soon.size() < maxSoon) soon.push_back(de);
+        }
+
+        // Hoje
+        out.push_back(HomeLine(contentRow("Hoje", today.empty() ? "" : plural((int)today.size(), "evento", "eventos"),
+                                          false, T)));
+        if (today.empty()) out.push_back(HomeLine(contentRow("(nada marcado para hoje)", "", false, M)));
+        for (int i = 0; i < (int)today.size(); i++) {
+            if (i == maxToday - 1 && (int)today.size() > maxToday) {
+                out.push_back(HomeLine(contentRow("+" + plural((int)today.size() - i, "hoje", "hoje"), "", false, M)));
+                break;
+            }
+            const Event *e = today[i].second;
+            out.push_back(HomeLine(contentRow(std::string(e->annual ? "* " : "") + e->title), Item(ITEM_EVENT, e->id)));
+        }
+        out.push_back(HomeLine());
+
+        // Próximos
+        out.push_back(HomeLine(contentRow("Próximos", "", false, T), Item(ITEM_SECTION, EVENTS)));
+        if (soon.empty()) out.push_back(HomeLine(contentRow("(nenhum)", "", false, M)));
+        for (size_t i = 0; i < soon.size(); i++) {
+            const Event *e = soon[i].second;
+            SimpleDate d = EventManager::nextOccurrence(*e, now.date);
+            out.push_back(HomeLine(contentRow(std::string(e->annual ? "* " : "") + e->title, soonLabel(soon[i].first, d)),
+                                   Item(ITEM_EVENT, e->id)));
+        }
+        out.push_back(HomeLine());
+
+        // Tarefas: usam o que sobra até a linha vazia antes de Notas
         std::vector<const Task *> pending;
         for (const auto &t : tasks.getTasks()) if (!t.completed) pending.push_back(&t);
-        s.content(r++) = contentRow("Tarefas", plural((int)pending.size(), "pendente", "pendentes"), sel[HOME] == 0,
-                                    RowStyle::TITLE);
-        if (pending.empty()) s.content(r++) = contentRow("(nenhuma)", "", false, RowStyle::MUTED);
-        for (int i = 0; i < (int)pending.size() && i < perSection; i++) s.content(r++) = contentRow(pending[i]->title);
-        r++;
-
-        std::vector<EventManager::DatedEvent> upcoming;
-        for (const auto &de : events.sortedByProximity(now.date)) if (de.first >= 0) upcoming.push_back(de);
-        s.content(r++) = contentRow("Eventos", plural((int)upcoming.size(), "próximo", "próximos"), sel[HOME] == 1,
-                                    RowStyle::TITLE);
-        if (upcoming.empty()) s.content(r++) = contentRow("(nenhum)", "", false, RowStyle::MUTED);
-        for (int i = 0; i < (int)upcoming.size() && i < perSection; i++) {
-            const Event *e = upcoming[i].second;
-            s.content(r++) = contentRow(std::string(e->annual ? "* " : "") + e->title, daysLabel(upcoming[i].first));
+        out.push_back(HomeLine(contentRow("Tarefas", plural((int)pending.size(), "pendente", "pendentes"), false, T),
+                               Item(ITEM_SECTION, TASKS)));
+        const int avail = Screen::CONTENT_ROWS - 2 - (int)out.size();  // reserva a linha vazia e Notas
+        if (pending.empty()) out.push_back(HomeLine(contentRow("(nenhuma)", "", false, M)));
+        for (int i = 0; i < (int)pending.size() && i < avail; i++) {
+            if (i == avail - 1 && (int)pending.size() > avail) {
+                out.push_back(HomeLine(contentRow("+" + plural((int)pending.size() - i, "tarefa", "tarefas"), "", false, M)));
+                break;
+            }
+            out.push_back(HomeLine(contentRow("[  ] " + pending[i]->title), Item(ITEM_TASK, pending[i]->id)));
         }
-        r++;
 
-        const std::vector<Note> &nl = notes.getNotes();
-        s.content(r++) = contentRow("Notas", plural((int)nl.size(), "nota", "notas"), sel[HOME] == 2, RowStyle::TITLE);
-        if (nl.empty()) s.content(r++) = contentRow("(nenhuma)", "", false, RowStyle::MUTED);
-        for (int i = 0; i < (int)nl.size() && i < perSection; i++) s.content(r++) = contentRow(nl[i].title);
+        // Notas na última linha
+        while ((int)out.size() < Screen::CONTENT_ROWS - 1) out.push_back(HomeLine());
+        out.push_back(HomeLine(contentRow("Notas", plural((int)notes.getNotes().size(), "nota", "notas"), false, T),
+                               Item(ITEM_SECTION, NOTES)));
+        return out;
+    }
+
+    void buildHome(Screen &s) const {
+        std::vector<HomeLine> lines = homeLines();
+        std::vector<Item> l = items(HOME);
+        Item cur = l.empty() ? Item() : l[std::min(sel[HOME], (int)l.size() - 1)];
+        for (int i = 0; i < (int)lines.size() && i < Screen::CONTENT_ROWS; i++) {
+            s.content(i) = lines[i].row;
+            s.content(i).selected = lines[i].item.kind != ITEM_NONE && lines[i].item == cur;
+        }
     }
 
     void buildList(Screen &s) const {

@@ -84,6 +84,8 @@ Estados: `HOME` (Início), `TASKS`, `EVENTS`, `NOTES`, `READ_NOTE` e `HELP` (ite
 
 ### HOME (Início)
 
+> Substituída pela spec 04 (`docs/specs/04-inicio-resumo-do-dia.md`): o Início virou o resumo do dia. O texto abaixo fica como histórico.
+
 Três seções, cada uma com um título selecionável e até 3 itens:
 
 - **Tarefas (N pendentes):** as 3 primeiras pendentes.

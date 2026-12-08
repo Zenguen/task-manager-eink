@@ -94,12 +94,15 @@ void test_esc_apaga_a_linha_antes_de_voltar() {
 
 // ---------- Navegação ----------
 void test_inicio_abre_secoes() {
-    Fixture f;
-    f.key(InputType::DOWN);  // Eventos
+    Fixture f;  // sem dados: Próximos, Tarefas, Notas
     f.key(InputType::SELECT);
     TEST_ASSERT_EQUAL(ScreenManager::EVENTS, f.sm.state());
     f.key(InputType::BACK);
     TEST_ASSERT_EQUAL(ScreenManager::HOME, f.sm.state());
+    f.key(InputType::DOWN);
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL(ScreenManager::TASKS, f.sm.state());
+    f.key(InputType::BACK);
     f.key(InputType::DOWN);
     f.type("\n");  // Enter com a linha vazia = SELECT
     TEST_ASSERT_EQUAL(ScreenManager::NOTES, f.sm.state());
@@ -332,24 +335,89 @@ void test_comandos_de_navegacao() {
     TEST_ASSERT_EQUAL_STRING("[ERRO] Nota nao encontrada.", f.sm.build().rows[Screen::FOOTER].left.c_str());
 }
 
-void test_inicio_resume_as_secoes() {
-    Fixture f;
+// ---------- Início: resumo do dia (spec 04) ----------
+void test_inicio_resume_o_dia() {
+    Fixture f;  // hoje: terça 08/12/2026
     f.tasks.addTask("pendente");
     f.tasks.addTask("feita");
     f.tasks.toggleTask(2);
     f.events.addEvent("Natal", SimpleDate(2026, 12, 25));
     f.events.addEvent("Passou", SimpleDate(2026, 1, 1));
+    f.events.addEvent("Ana", SimpleDate(2000, 12, 8), true);  // hoje
+    f.events.addEvent("Prova", SimpleDate(2026, 12, 9));
+    f.events.addEvent("Dentista", SimpleDate(2026, 12, 11));
+    f.notes.addNote("n");
     Screen s = f.sm.build();
-    TEST_ASSERT_EQUAL_STRING("Tarefas", s.content(0).left.c_str());
-    TEST_ASSERT_EQUAL_STRING("1 pendente", s.content(0).right.c_str());
-    TEST_ASSERT_TRUE(s.content(0).selected);
-    TEST_ASSERT_EQUAL_STRING("pendente", s.content(1).left.c_str());
-    TEST_ASSERT_EQUAL_STRING("Eventos", s.content(3).left.c_str());
-    TEST_ASSERT_EQUAL_STRING("1 próximo", s.content(3).right.c_str());
-    TEST_ASSERT_EQUAL_STRING("Natal", s.content(4).left.c_str());
-    TEST_ASSERT_EQUAL_STRING("17 d", s.content(4).right.c_str());
-    TEST_ASSERT_EQUAL_STRING("Notas", s.content(6).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("Hoje", s.content(0).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("1 evento", s.content(0).right.c_str());
+    TEST_ASSERT_FALSE(s.content(0).selected);
+    TEST_ASSERT_EQUAL_STRING("* Ana", s.content(1).left.c_str());
+    TEST_ASSERT_TRUE(s.content(1).selected);  // primeiro item selecionável
+    TEST_ASSERT_EQUAL_STRING("Próximos", s.content(3).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("Prova", s.content(4).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("amanhã", s.content(4).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("Dentista", s.content(5).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("sex 11/12", s.content(5).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("Natal", s.content(6).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("17 d", s.content(6).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("Tarefas", s.content(8).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("1 pendente", s.content(8).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] pendente", s.content(9).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("Notas", s.content(14).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("1 nota", s.content(14).right.c_str());
+}
+
+void test_inicio_vazio() {
+    Fixture f;
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("(nada marcado para hoje)", s.content(1).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("Próximos", s.content(3).left.c_str());
+    TEST_ASSERT_TRUE(s.content(3).selected);
+    TEST_ASSERT_EQUAL_STRING("(nenhum)", s.content(4).left.c_str());
     TEST_ASSERT_EQUAL_STRING("(nenhuma)", s.content(7).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("Notas", s.content(14).left.c_str());
+}
+
+void test_inicio_limita_hoje_e_tarefas() {
+    Fixture f;
+    for (int i = 0; i < 5; i++) f.events.addEvent("hoje", SimpleDate(2026, 12, 8));
+    for (int i = 0; i < 3; i++) f.events.addEvent("depois", SimpleDate(2026, 12, 20));
+    for (int i = 0; i < 6; i++) f.tasks.addTask("t");
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("5 eventos", s.content(0).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("hoje", s.content(2).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("+3 hoje", s.content(3).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("Tarefas", s.content(10).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] t", s.content(11).left.c_str());  // pior caso: 2 linhas
+    TEST_ASSERT_EQUAL_STRING("+5 tarefas", s.content(12).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("", s.content(13).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("Notas", s.content(14).left.c_str());
+}
+
+void test_inicio_acoes() {
+    Fixture f;
+    f.tasks.addTask("a");
+    f.tasks.addTask("b");
+    f.events.addEvent("Prova", SimpleDate(2026, 12, 20));
+    f.events.addEvent("Natal", SimpleDate(2026, 12, 25));
+    // itens: Próximos, Prova, Natal, Tarefas, a, b, Notas
+    f.key(InputType::DOWN);
+    f.key(InputType::DOWN);  // Natal
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL(ScreenManager::EVENTS, f.sm.state());
+    TEST_ASSERT_EQUAL_STRING("Natal", f.sm.build().content(3).left.substr(4).c_str());  // "#2  Natal"
+    TEST_ASSERT_TRUE(f.sm.build().content(3).selected);
+    f.key(InputType::BACK);
+    f.key(InputType::DOWN);
+    f.key(InputType::DOWN);  // tarefa a
+    TEST_ASSERT_EQUAL(ScreenManager::NAV, f.key(InputType::SELECT));
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[0].completed);
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #1 concluída.", s.rows[Screen::FOOTER].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] b", s.content(8).left.c_str());
+    TEST_ASSERT_TRUE(s.content(8).selected);  // cursor fica na mesma posição
+    f.type("edit\n");
+    TEST_ASSERT_EQUAL_STRING("edit b", f.sm.line().c_str());
 }
 
 void test_textos_cabem_na_largura() {
@@ -532,7 +600,7 @@ void test_edit_do_cursor_evento_e_nota() {
     f.key(InputType::BACK);
     f.type("edit Ideias | abc def\n");
     TEST_ASSERT_EQUAL_STRING("abc def", f.notes.getNote(1)->content.c_str());
-    f.type("page 1\n");  // Início: não tem item para editar
+    f.type("page 1\n");  // Início, cursor no título Próximos
     f.type("edit x\n");
     TEST_ASSERT_EQUAL_STRING("[ERRO] Nenhum item no cursor.", footer(f).c_str());
 }
@@ -565,7 +633,10 @@ int main() {
     RUN_TEST(test_edit_do_cursor_evento_e_nota);
     RUN_TEST(test_comandos_de_dados_e_confirmacao);
     RUN_TEST(test_comandos_de_navegacao);
-    RUN_TEST(test_inicio_resume_as_secoes);
+    RUN_TEST(test_inicio_resume_o_dia);
+    RUN_TEST(test_inicio_vazio);
+    RUN_TEST(test_inicio_limita_hoje_e_tarefas);
+    RUN_TEST(test_inicio_acoes);
     RUN_TEST(test_textos_cabem_na_largura);
     RUN_TEST(test_titulo_de_tarefa_em_duas_linhas);
     RUN_TEST(test_rolagem_com_tarefas_de_duas_linhas);

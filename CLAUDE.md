@@ -82,7 +82,7 @@ Arquivos `/tasks.json`, `/notes.json` e `/events.json`, cada um com um array JSO
 
 ## Comportamento atual (base para as specs)
 
-Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda).
+Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda). Início como resumo do dia (Hoje, Próximos, Tarefas, Notas; marcar tarefa e abrir evento direto dali): `docs/specs/04-inicio-resumo-do-dia.md`.
 
 Resumo da entrada:
 
@@ -90,7 +90,7 @@ Resumo da entrada:
 |---|---|
 | ↑ / ↓ (ou `prev` / `next`) | Item anterior / próximo (não dá a volta) |
 | ← / → | Seção anterior / próxima: Início → Tarefas → Eventos → Notas |
-| Enter com a linha vazia (ou `ok`) | Selecionar: abre a seção, marca a tarefa, troca o filtro, abre a nota |
+| Enter com a linha vazia (ou `ok`) | Selecionar: abre a seção, marca a tarefa, troca o filtro, abre a nota; no Início, abre o evento em Eventos |
 | Esc (ou `voltar`) | Apaga a linha digitada; se vazia, volta |
 | Texto + Enter | Executa o comando; a resposta aparece no rodapé |
 | Botão GPIO21: clique / duplo / segurar | Próximo item (dá a volta) / próxima seção / selecionar |

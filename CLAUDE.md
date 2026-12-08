@@ -36,6 +36,7 @@ pio device monitor           # Serial: comandos + logs (115200, echo, envia ao a
 pio run -e desktop           # compila o simulador desktop (desktop/simulador.cpp)
 pio test -e desktop          # testes da lógica no PC (test/test_core)
 python tools/controle_pc.py  # modo híbrido: o PC faz o papel do teclado e da roda (feche o monitor antes)
+python tools/controle_pc.py --log saida.txt   # idem, gravando a saída da placa ([EPD], [BAT]) num arquivo
 ```
 
 Se a gravação não conectar: segure STR_IO0, aperte e solte RST, solte STR_IO0 e grave de novo. Depois aperte RST.

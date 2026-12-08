@@ -12,6 +12,8 @@ Lê as teclas sem precisar de Enter e manda para a placa pelo USB:
 Uso:  pip install pyserial
       python tools/controle_pc.py            (acha a placa sozinho)
       python tools/controle_pc.py --porta COM5
+      python tools/controle_pc.py --log saida.txt   (também grava tudo o que a placa manda,
+                                                     ex.: tempos [EPD] e bateria [BAT])
 
 Feche o "pio device monitor" antes: só um programa pode abrir a porta.
 Spec: docs/specs/00-fundacao.md
@@ -91,6 +93,7 @@ else:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--porta", help="porta serial (ex.: COM5 ou /dev/ttyACM0)")
+    ap.add_argument("--log", help="arquivo onde gravar tudo o que a placa manda (acrescenta no fim)")
     args = ap.parse_args()
 
     porta = args.porta or achar_porta()
@@ -99,6 +102,9 @@ def main():
     except serial.SerialException as e:
         sys.exit(f"Não consegui abrir {porta}: {e}\nO pio device monitor está aberto?")
 
+    registro = open(args.log, "a", encoding="utf-8") if args.log else None
+    if registro:
+        print(f"Gravando a saída da placa em {args.log}")
     print(f"Conectado em {porta}. Setas navegam, Enter seleciona, Esc apaga a linha, Ctrl+C sai.\n")
     linha = []  # o que está sendo digitado (a placa ainda não mostra isso na tela)
     trava = threading.Lock()
@@ -116,6 +122,9 @@ def main():
                 print("\n[PC] A placa desconectou.")
                 return
             if dados:
+                if registro:
+                    registro.write(dados.decode("utf-8", "replace"))
+                    registro.flush()
                 with trava:
                     sys.stdout.write("\r\x1b[K" + dados.decode("utf-8", "replace").replace("\n", "\r\n"))
                     mostrar_linha()
@@ -153,6 +162,8 @@ def main():
     finally:
         rodando = False
         placa.close()
+        if registro:
+            registro.close()
         print("\nAté mais.")
 
 

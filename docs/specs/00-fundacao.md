@@ -70,6 +70,7 @@ Roadmap: **Fase 0** do plano de implementação. Não exige hardware novo.
   - mostra o que a placa responde;
   - mostra localmente a linha que está sendo digitada;
   - `Ctrl+C` sai.
+  - `--log arquivo.txt` grava também num arquivo tudo o que a placa manda (para enviar os tempos `[EPD]` e a leitura `[BAT]`).
 - Backspace apaga um caractere UTF-8 inteiro (antes apagava um byte, quebrando acentos).
 
 ## Critérios de pronto

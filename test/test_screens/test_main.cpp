@@ -356,12 +356,42 @@ void test_inicio_resume_as_secoes() {
 
 void test_textos_cabem_na_largura() {
     Fixture f;
-    f.tasks.addTask("um titulo de tarefa enorme que nao cabe de jeito nenhum na linha");
+    f.tasks.addTask("um titulo de tarefa enorme que nao cabe de jeito nenhum na linha nem em duas linhas inteiras da tela");
     f.key(InputType::RIGHT);
     f.key(InputType::DOWN);
     Screen s = f.sm.build();
     TEST_ASSERT_TRUE(f.mono.width(s.content(1).left) <= Screen::CONTENT_TEXT_W);
-    TEST_ASSERT_EQUAL_STRING("...", s.content(1).left.substr(s.content(1).left.size() - 3).c_str());
+    TEST_ASSERT_TRUE(f.mono.width(s.content(2).left) <= Screen::CONTENT_TEXT_W);
+    TEST_ASSERT_EQUAL_STRING("...", s.content(2).left.substr(s.content(2).left.size() - 3).c_str());
+}
+
+void test_titulo_de_tarefa_em_duas_linhas() {
+    Fixture f;
+    f.tasks.addTask("Comprar o encoder I2C e o cabo STEMMA QT @casa");  // 46 + "#1 [  ] " > 38 caracteres
+    f.tasks.addTask("curta");
+    f.key(InputType::RIGHT);
+    f.key(InputType::DOWN);
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] Comprar o encoder I2C e o cabo", s.content(1).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("STEMMA QT @casa", s.content(2).left.c_str());
+    TEST_ASSERT_TRUE(s.content(1).selected);
+    TEST_ASSERT_FALSE(s.content(2).selected);
+    TEST_ASSERT_EQUAL_STRING("#2 [  ] curta", s.content(3).left.c_str());
+    f.key(InputType::DOWN);
+    TEST_ASSERT_TRUE(f.sm.build().content(3).selected);
+}
+
+void test_rolagem_com_tarefas_de_duas_linhas() {
+    Fixture f;
+    for (int i = 0; i < 12; i++) f.tasks.addTask("tarefa com um titulo comprido o bastante para quebrar " + std::to_string(i + 1));
+    f.key(InputType::RIGHT);
+    for (int i = 0; i < 12; i++) f.key(InputType::DOWN);  // última tarefa
+    Screen s = f.sm.build();
+    int sel = -1;
+    for (int r = 0; r < Screen::CONTENT_ROWS; r++) if (s.content(r).selected) sel = r;
+    TEST_ASSERT_TRUE(sel >= 0);
+    TEST_ASSERT_TRUE(sel + 1 < Screen::CONTENT_ROWS);  // as 2 linhas da tarefa aparecem
+    TEST_ASSERT_TRUE(s.content(sel + 1).left.find("12") != std::string::npos);
 }
 
 // ---------- Ajuda ----------
@@ -438,6 +468,8 @@ int main() {
     RUN_TEST(test_comandos_de_navegacao);
     RUN_TEST(test_inicio_resume_as_secoes);
     RUN_TEST(test_textos_cabem_na_largura);
+    RUN_TEST(test_titulo_de_tarefa_em_duas_linhas);
+    RUN_TEST(test_rolagem_com_tarefas_de_duas_linhas);
     RUN_TEST(test_ajuda_abre_rola_e_volta);
     RUN_TEST(test_ajuda_cabe_na_tela);
     RUN_TEST(test_ajuda_no_serial_alinhada);

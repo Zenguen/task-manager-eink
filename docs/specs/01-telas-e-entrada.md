@@ -95,6 +95,7 @@ Três seções, cada uma com um título selecionável e até 3 itens:
 - `row 0` é o filtro: `Contexto: todos`, `Contexto: @casa`, ... `SELECT` passa para o próximo contexto, em ordem alfabética, e volta para `todos`.
 - **Contexto** é qualquer palavra do título que começa com `@` (ex.: `Comprar encoder @casa`). Não muda o formato do `/tasks.json`. `Task::contexts()` extrai a lista.
 - Tarefas: `#id [ ] título` ou `#id [x] título`, pendentes antes das concluídas, depois por id.
+- Se `#id [ ] título` não couber numa linha, a tarefa ocupa **2 linhas**: a quebra é entre palavras e a segunda linha continua o texto. Se nem 2 linhas bastarem, a segunda termina em "...". O cursor ▶ fica na primeira linha, e a rolagem conta a altura real de cada tarefa. No Início, as tarefas continuam com 1 linha (o espaço é de 3 itens por seção).
 
 ### EVENTS
 

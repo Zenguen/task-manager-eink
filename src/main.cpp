@@ -124,7 +124,7 @@ void setup() {
 
     Serial.printf("\nTarefas: %u | Notas: %u | Eventos: %u\n",
                   (unsigned)taskMgr.count(), (unsigned)noteMgr.count(), (unsigned)eventMgr.count());
-    Serial.print(CommandProcessor::helpText());
+    Serial.println("Digite help para ver as teclas e os comandos.");
 
     screens.setNow(Clock::now());
     battery = Battery::percent();

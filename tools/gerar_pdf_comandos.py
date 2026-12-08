@@ -26,8 +26,8 @@ order=[t for t in re.findall(r's\.push_back\((\w+)\);', src)]
 assert len(sections)==len(order)==7, (len(sections), order)
 
 INK=colors.HexColor('#1f2328'); MUTED=colors.HexColor('#57606a'); RULE=colors.HexColor('#d0d7de'); BAND=colors.HexColor('#f3f4f6'); ACC=colors.HexColor('#0b5394')
-st_cmd=ParagraphStyle('c', fontName='Mono', fontSize=9, leading=11.6, textColor=INK)
-st_txt=ParagraphStyle('t', fontName='Sans', fontSize=9, leading=11.6, textColor=INK)
+st_cmd=ParagraphStyle('c', fontName='Mono', fontSize=8.4, leading=10.6, textColor=INK)
+st_txt=ParagraphStyle('t', fontName='Sans', fontSize=8.4, leading=10.6, textColor=INK)
 st_h=ParagraphStyle('h', fontName='SansB', fontSize=11.5, leading=14, textColor=ACC, spaceBefore=0, spaceAfter=2)
 st_note=ParagraphStyle('n', fontName='Sans', fontSize=8.6, leading=11.4, textColor=MUTED)
 
@@ -66,18 +66,21 @@ examples=[
  ('edit-task 3 Pagar água','renomeia a tarefa #3'),
  ('edit-event 2 | 2027-04-01','muda só a data do #2'),
  ('edit-note 4 | texto novo','muda só o texto da nota #4'),
+ ('add-note Feira | - [ ] leite - [ ] pão','nota com checklist'),
+ ('add-note Hoje | {{tasks:@casa}}','nota com as tarefas @casa'),
  ('edit (Enter)','traz o texto do item para corrigir'),
 ]
 
 story=[]
 for t in left: story.append(section(t, by_title[t]))
-story.append(FrameBreak())
-for t in right: story.append(section(t, by_title[t]))
-story.append(section(extra_title, examples))
 story.append(Paragraph('Os números <font name="Mono">#3</font> que aparecem na tela são os ids. '
   'Respostas começam com <font name="Mono">[OK]</font> ou <font name="Mono">[ERRO]</font> e aparecem no rodapé. '
   'Em <font name="Mono">edit-event</font>, a data segue o tipo: AAAA-MM-DD para evento, MM-DD para aniversário. '
   'Lado vazio do <font name="Mono">|</font> mantém o valor (em nota, texto vazio apaga o texto).', st_note))
+story.append(FrameBreak())
+for t in right: story.append(section(t, by_title[t]))
+story.append(section(extra_title, examples))
+
 
 def header(c, doc):
     c.saveState()

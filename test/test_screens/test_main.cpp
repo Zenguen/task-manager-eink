@@ -5,6 +5,7 @@
 
 #include "IStorage.h"
 #include "ScreenManager.h"
+#include <set>
 
 struct Fixture {
     MemoryStorage fs;
@@ -606,6 +607,105 @@ void test_edit_do_cursor_evento_e_nota() {
     TEST_ASSERT_EQUAL_STRING("[ERRO] Nenhum item no cursor.", footer(f).c_str());
 }
 
+// ---------- Shortcodes e checklists (spec 05) ----------
+std::vector<NoteView::Line> lay(Fixture &f, const std::string &c, const std::set<int> &flip = std::set<int>()) {
+    return NoteView::layout(c, f.mono, f.tasks, f.events, f.today, flip);
+}
+
+void test_nota_divide_checklist_numa_linha() {
+    Fixture f;
+    std::vector<NoteView::Line> l = lay(f, "Feira - [ ] leite - [x] pão\nfim");
+    TEST_ASSERT_EQUAL(4, l.size());
+    TEST_ASSERT_EQUAL_STRING("Feira", l[0].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] leite", l[1].text.c_str());
+    TEST_ASSERT_EQUAL(NoteView::CHECK, l[1].action);
+    TEST_ASSERT_EQUAL_STRING("[x] pão", l[2].text.c_str());
+    TEST_ASSERT_EQUAL(1, l[2].ref);
+    TEST_ASSERT_EQUAL_STRING("fim", l[3].text.c_str());
+    std::set<int> flip;
+    flip.insert(0);
+    flip.insert(1);
+    l = lay(f, "- [ ] leite - [x] pão", flip);
+    TEST_ASSERT_EQUAL_STRING("[x] leite", l[0].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] pão", l[1].text.c_str());
+    TEST_ASSERT_FALSE(NoteView::interactive(lay(f, "texto - sem [ ] item")));
+}
+
+void test_nota_shortcode_evento() {
+    Fixture f;  // hoje 2026-12-08
+    f.events.addEvent("Prova", SimpleDate(2026, 12, 9));
+    f.events.addEvent("Natal", SimpleDate(2026, 12, 25));
+    f.events.addEvent("Ana", SimpleDate(2000, 12, 8), true);
+    f.events.addEvent("Velho", SimpleDate(2026, 1, 1));
+    std::vector<NoteView::Line> l = lay(f, "{{evento:1}}\n{{event:2}}\n{{evento:3}}\n{{evento:4}}\n{{evento:9}}\n{{evento:x");
+    TEST_ASSERT_EQUAL_STRING("Prova (amanhã)", l[0].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("Natal (em 17 d)", l[1].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("Ana (hoje)", l[2].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("Velho (passou)", l[3].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("(evento #9 não existe)", l[4].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("{{evento:x", l[5].text.c_str());  // mal escrito fica como texto
+}
+
+void test_nota_shortcode_tarefas() {
+    Fixture f;
+    f.tasks.addTask("luz @casa");
+    f.tasks.addTask("relatorio @trab");
+    f.tasks.addTask("lixo @casa");
+    f.tasks.toggleTask(1);
+    std::vector<NoteView::Line> l = lay(f, "Hoje: {{tasks:2, 9}} e {{tarefas:@casa}}");
+    TEST_ASSERT_EQUAL(6, l.size());
+    TEST_ASSERT_EQUAL_STRING("Hoje:", l[0].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] #2 relatorio @trab", l[1].text.c_str());
+    TEST_ASSERT_EQUAL(NoteView::TASK, l[1].action);
+    TEST_ASSERT_EQUAL(2, l[1].ref);
+    TEST_ASSERT_EQUAL_STRING("(tarefa #9 não existe)", l[2].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("e", l[3].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] #3 lixo @casa", l[4].text.c_str());  // pendentes primeiro
+    TEST_ASSERT_EQUAL_STRING("[x] #1 luz @casa", l[5].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("(nenhuma tarefa @x)", lay(f, "{{tasks:@x}}")[0].text.c_str());
+}
+
+void test_nota_marca_tarefa_e_checklist_volatil() {
+    Fixture f;
+    f.tasks.addTask("luz");
+    f.notes.addNote("Rotina", "- [ ] cafe - [ ] agua {{tasks:1}}");
+    f.notes.addNote("Outra", "x");
+    f.type("abrir 1\n");
+    Screen s = f.sm.build();
+    TEST_ASSERT_TRUE(s.content(0).selected);
+    TEST_ASSERT_EQUAL_STRING("linha 1 de 3", s.rows[Screen::HEADER_2].right.c_str());
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL_STRING("[x] cafe", f.sm.build().content(0).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("- [ ] cafe - [ ] agua {{tasks:1}}", f.notes.getNote(1)->content.c_str());  // texto intacto
+    f.key(InputType::DOWN);
+    f.key(InputType::DOWN);
+    f.key(InputType::SELECT);
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[0].completed);  // tarefa de verdade
+    s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #1 concluída.", s.rows[Screen::FOOTER].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("[x] #1 luz", s.content(2).left.c_str());
+    TEST_ASSERT_TRUE(s.content(2).selected);
+    TEST_ASSERT_EQUAL(ScreenManager::NO_CHANGE, f.key(InputType::DOWN));  // não passa do fim
+    // sai e volta: checklist volta ao texto
+    f.key(InputType::BACK);
+    f.type("abrir 1\n");
+    TEST_ASSERT_EQUAL_STRING("[  ] cafe", f.sm.build().content(0).left.c_str());
+    // muda o texto: estado volátil some
+    f.key(InputType::SELECT);
+    f.type("edit-note 1 | - [ ] cafe - [ ] pao\n");
+    TEST_ASSERT_EQUAL_STRING("[  ] cafe", f.sm.build().content(0).left.c_str());
+}
+
+void test_nota_sem_itens_rola_sem_cursor() {
+    Fixture f;
+    f.notes.addNote("Texto", "linha");
+    f.type("abrir 1\n");
+    Screen s = f.sm.build();
+    TEST_ASSERT_FALSE(s.content(0).selected);
+    TEST_ASSERT_EQUAL_STRING("", s.rows[Screen::HEADER_2].right.c_str());
+    TEST_ASSERT_EQUAL(ScreenManager::NO_CHANGE, f.key(InputType::SELECT));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_cabecalho_duas_linhas);
@@ -627,6 +727,11 @@ int main() {
     RUN_TEST(test_digitar_muda_so_o_rodape);
     RUN_TEST(test_politica_de_atualizacao);
     RUN_TEST(test_faixas_de_linhas);
+    RUN_TEST(test_nota_divide_checklist_numa_linha);
+    RUN_TEST(test_nota_shortcode_evento);
+    RUN_TEST(test_nota_shortcode_tarefas);
+    RUN_TEST(test_nota_marca_tarefa_e_checklist_volatil);
+    RUN_TEST(test_nota_sem_itens_rola_sem_cursor);
     RUN_TEST(test_edit_task_por_id);
     RUN_TEST(test_edit_note_por_id);
     RUN_TEST(test_edit_event_por_id);

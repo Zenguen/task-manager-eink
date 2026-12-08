@@ -25,7 +25,7 @@ Assistente pessoal (tarefas, notas e eventos/aniversários) num e-paper **LilyGo
 7. **Datas:** `SimpleDate` usa o calendário real (`toTotalDays()` = dias desde 1970-01-01). Aniversários (`annual=true`) são guardados com ano 2000 e só usam mês e dia; 29/02 cai em 28/02 nos anos não bissextos (`EventManager::nextOccurrence`).
 8. **Sem rede.** O RTC é acertado com `__DATE__`/`__TIME__` da compilação se o ano lido for menor que 2025. Também dá para acertar a data com `set-now`.
 9. **A LilyGo-EPD47 está fixada num commit** do branch `esp32s3` (o padrão do repositório dela, não o `master`). Para atualizar, troque o hash em `platformio.ini` e teste na placa.
-10. **Lógica de negócio sem Arduino:** `*Manager.h`, `Event.h`, `IStorage.h`, `InputService.h`, `Screen.h`, `ScreenManager.h`, `CommandProcessor.h`, `HelpText.h`, `TextLayout.h` e `Log.h` não podem incluir `Arduino.h` direto (use `LOGF`), senão param de compilar no env `desktop`.
+10. **Lógica de negócio sem Arduino:** `*Manager.h`, `Event.h`, `IStorage.h`, `NoteView.h`, `InputService.h`, `Screen.h`, `ScreenManager.h`, `CommandProcessor.h`, `HelpText.h`, `TextLayout.h` e `Log.h` não podem incluir `Arduino.h` direto (use `LOGF`), senão param de compilar no env `desktop`.
 
 ## Build e gravação
 
@@ -51,6 +51,7 @@ Os headers são *header-only* e só são incluídos por `main.cpp`. As fontes da
 | `src/main.cpp` | Liga as partes: setup, botão (Button2), entrada do Serial, atrasos de redesenho, relógio (1 s) e bateria (5 min) |
 | `include/ScreenManager.h` | Máquina de estados (Início, Tarefas, Eventos, Notas, Ler nota, Ajuda), cursores, filtros, linha de comando. Monta a `Screen`. C++ puro |
 | `include/Screen.h` | `Screen` (18 linhas de texto), `diffRows`, `RefreshPolicy`, `rowSpan`. C++ puro |
+| `include/NoteView.h` | Composição da nota em Ler nota: checklists voláteis, `{{evento:N}}`, `{{tasks:...}}`. C++ puro |
 | `include/TextLayout.h` | `TextMeasurer`, corte com "..." e quebra de linha respeitando UTF-8. C++ puro |
 | `include/HelpText.h` | Conteúdo da ajuda (tela e Serial) num lugar só. Comando novo? Acrescente aqui |
 | `include/CommandProcessor.h` | Comandos de dados (add/del/toggle/set-now/clear). Resposta vai para o rodapé e para o Serial. C++ puro |
@@ -82,7 +83,7 @@ Arquivos `/tasks.json`, `/notes.json` e `/events.json`, cada um com um array JSO
 
 ## Comportamento atual (base para as specs)
 
-Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda). Início como resumo do dia (Hoje, Próximos, Tarefas, Notas; marcar tarefa e abrir evento direto dali): `docs/specs/04-inicio-resumo-do-dia.md`.
+Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda). Início como resumo do dia (Hoje, Próximos, Tarefas, Notas; marcar tarefa e abrir evento direto dali): `docs/specs/04-inicio-resumo-do-dia.md`. Shortcodes e checklists nas notas (`- [ ] item` numa linha só, `{{evento:N}}`, `{{tasks:3,5}}` / `{{tasks:@casa}}`; o texto salvo nunca muda): `docs/specs/05-shortcodes-e-checklists.md`.
 
 Resumo da entrada:
 

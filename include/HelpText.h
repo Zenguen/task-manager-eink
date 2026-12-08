@@ -48,6 +48,9 @@ inline const std::vector<Section> &sections() {
         {"add-note <título> | <texto>", "nova nota"},
         {"edit-note <id> <título> | <texto>", "troca título e texto; sem | só o título"},
         {"abrir <id>", "abre a nota"},
+        {"- [ ] item", "checklist; Enter marca (volta ao sair)"},
+        {"{{evento:<id>}}", "evento e dias que faltam"},
+        {"{{tasks:<id>|@tag}}", "tarefas reais; Enter marca"},
         {"del-note <id>", "apaga a nota"},
     }};
     Section edit = {"Editar o item do cursor", {

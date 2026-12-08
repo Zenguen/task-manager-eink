@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <set>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "HelpText.h"
 #include "InputService.h"
 #include "NoteManager.h"
+#include "NoteView.h"
 #include "Screen.h"
 #include "TaskManager.h"
 #include "TextLayout.h"
@@ -130,6 +132,8 @@ private:
     mutable std::vector<Row> helpCache;  // linhas da ajuda (dependem só da fonte)
     std::string lineBuf;
     std::string footerMsg;
+    std::set<int> noteFlipped;  // checklist volátil da nota aberta (spec 05)
+    std::string noteSnapshot;   // texto da nota quando foi aberta: se mudar, o estado volátil some
 
     // ---------- Listas ----------
     std::vector<const Task *> visibleTasks() const {
@@ -179,10 +183,10 @@ private:
         return out;
     }
 
-    std::vector<std::string> noteLines() const {
+    std::vector<NoteView::Line> noteLines() const {
         const Note *n = notes.getNote(openNote);
-        if (!n || n->content.empty()) return std::vector<std::string>();
-        return TextLayout::wrap(measure, n->content, Screen::CONTENT_TEXT_W);
+        if (!n || n->content.empty()) return std::vector<NoteView::Line>();
+        return NoteView::layout(n->content, measure, tasks, events, now.date, noteFlipped);
     }
 
     // Depois de uma mudança na lista: mantém o cursor no mesmo item (pelo id) ou na mesma posição
@@ -201,6 +205,10 @@ private:
     void resyncAll() {
         for (int st = 0; st < STATE_COUNT; st++) resync(static_cast<State>(st));
         if (current == READ_NOTE && !notes.getNote(openNote)) current = NOTES;
+        const Note *n = notes.getNote(openNote);
+        if (n && n->content != noteSnapshot) { noteFlipped.clear(); noteSnapshot = n->content; }
+        int total = (int)noteLines().size();
+        if (sel[READ_NOTE] >= total) sel[READ_NOTE] = std::max(0, total - 1);
     }
 
     // Ajusta a rolagem para o item selecionado caber nas 15 linhas
@@ -218,6 +226,20 @@ private:
 
     // ---------- Navegação ----------
     Change move(int delta, bool wrap) {
+        if (current == READ_NOTE) {  // nota com itens marcáveis: cursor por linha
+            std::vector<NoteView::Line> lines = noteLines();
+            if (NoteView::interactive(lines)) {
+                int n = (int)lines.size();
+                int s = sel[READ_NOTE] + delta;
+                if (wrap && s >= n) s = 0;
+                s = std::max(0, std::min(n - 1, s));
+                if (s == sel[READ_NOTE]) return NO_CHANGE;
+                sel[READ_NOTE] = s;
+                if (s < top[READ_NOTE]) top[READ_NOTE] = s;
+                if (s >= top[READ_NOTE] + Screen::CONTENT_ROWS) top[READ_NOTE] = s - Screen::CONTENT_ROWS + 1;
+                return NAV;
+            }
+        }
         if (current == READ_NOTE || current == HELP) {  // textos: rolam uma linha
             int total = current == HELP ? (int)helpRows().size() : (int)noteLines().size();
             int maxTop = std::max(0, total - Screen::CONTENT_ROWS);
@@ -269,6 +291,9 @@ private:
         if (!notes.getNote(id)) return NO_CHANGE;
         openNote = id;
         top[READ_NOTE] = 0;
+        sel[READ_NOTE] = 0;
+        noteFlipped.clear();  // checklist volta ao que está no texto
+        noteSnapshot = notes.getNote(id)->content;
         current = READ_NOTE;
         // Na volta, o cursor de Notas fica nesta nota
         selKey[NOTES] = Item(ITEM_NOTE, id);
@@ -277,8 +302,9 @@ private:
     }
 
     Change select() {
+        if (current == READ_NOTE) return selectInNote();
         std::vector<Item> l = items(current);
-        if (current == READ_NOTE || current == HELP || l.empty()) return NO_CHANGE;
+        if (current == HELP || l.empty()) return NO_CHANGE;
         const Item &it = l[sel[current]];
         switch (it.kind) {
         case ITEM_SECTION: return goTo(static_cast<State>(it.id));
@@ -304,6 +330,28 @@ private:
         case ITEM_NOTE: return openNoteId(it.id);
         default: return NO_CHANGE;
         }
+    }
+
+    Change selectInNote() {
+        std::vector<NoteView::Line> lines = noteLines();
+        if (sel[READ_NOTE] >= (int)lines.size()) return NO_CHANGE;
+        const NoteView::Line &ln = lines[sel[READ_NOTE]];
+        if (ln.action == NoteView::CHECK) {
+            int k = (int)ln.ref;
+            if (noteFlipped.count(k)) noteFlipped.erase(k);
+            else noteFlipped.insert(k);
+            return NAV;
+        }
+        if (ln.action == NoteView::TASK) {
+            if (!tasks.toggleTask(ln.ref)) return NO_CHANGE;
+            const Task *t = findTask(ln.ref);
+            char buf[48];
+            snprintf(buf, sizeof(buf), "[OK] Tarefa #%u %s.", (unsigned)ln.ref, t && t->completed ? "concluída" : "reaberta");
+            footerMsg = buf;
+            resyncAll();
+            return NAV;
+        }
+        return NO_CHANGE;
     }
 
     std::vector<std::string> allContexts() const {
@@ -504,9 +552,11 @@ private:
         if (current == READ_NOTE) {
             const Note *n = notes.getNote(openNote);
             std::string pos;
-            int total = (int)noteLines().size();
-            if (total > Screen::CONTENT_ROWS) {
-                snprintf(buf, sizeof(buf), "linha %d de %d", top[READ_NOTE] + 1, total);
+            std::vector<NoteView::Line> lines = noteLines();
+            int total = (int)lines.size();
+            bool cursor = NoteView::interactive(lines);
+            if (total > Screen::CONTENT_ROWS || cursor) {
+                snprintf(buf, sizeof(buf), "linha %d de %d", (cursor ? sel[READ_NOTE] : top[READ_NOTE]) + 1, total);
                 pos = buf;
             }
             headerRow(s.rows[Screen::HEADER_2], n ? n->title : "", pos, true);
@@ -707,10 +757,13 @@ private:
     }
 
     void buildReadNote(Screen &s) const {
-        std::vector<std::string> lines = noteLines();
+        std::vector<NoteView::Line> lines = noteLines();
         if (lines.empty()) { s.content(0) = Row("(sem conteúdo)", "", false, RowStyle::MUTED); return; }
-        for (int r = 0; r < Screen::CONTENT_ROWS && top[READ_NOTE] + r < (int)lines.size(); r++)
-            s.content(r) = Row(lines[top[READ_NOTE] + r]);
+        const bool cursor = NoteView::interactive(lines);
+        for (int r = 0; r < Screen::CONTENT_ROWS && top[READ_NOTE] + r < (int)lines.size(); r++) {
+            const NoteView::Line &ln = lines[top[READ_NOTE] + r];
+            s.content(r) = Row(ln.text, "", cursor && top[READ_NOTE] + r == sel[READ_NOTE], ln.style);
+        }
     }
 
     void buildFooter(Screen &s) const {

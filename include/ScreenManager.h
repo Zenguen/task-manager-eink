@@ -13,6 +13,7 @@
 #include "NoteView.h"
 #include "Screen.h"
 #include "TaskManager.h"
+#include "TaskView.h"
 #include "TextLayout.h"
 
 // Máquina de estados das telas (C++ puro, testada no PC).
@@ -420,6 +421,7 @@ private:
                 return NAV;
             }
             if (CommandProcessor::startsWith(cmd, "edit", arg)) return editCurrent(arg);
+            if (CommandProcessor::startsWith(cmd, "nota", arg)) return noteFromEvent(arg);
             if (CommandProcessor::startsWith(cmd, "page", arg)) {
                 static const State order[] = {HOME, TASKS, EVENTS, NOTES};
                 if (arg.empty()) return side(+1);
@@ -487,6 +489,22 @@ private:
         if (e->annual) snprintf(buf, sizeof(buf), "%02d-%02d", e->targetDate.month, e->targetDate.day);
         else snprintf(buf, sizeof(buf), "%04d-%02d-%02d", e->targetDate.year, e->targetDate.month, e->targetDate.day);
         return e->title + " | " + buf;
+    }
+
+    // "nota [texto]": nota nova com o evento do cursor já incluído (spec 06)
+    Change noteFromEvent(const std::string &arg) {
+        Item it;
+        const Event *e = nullptr;
+        if (editTarget(it) && it.kind == ITEM_EVENT) e = findEvent(it.id);
+        if (!e) return fail("Nenhum evento no cursor.");
+        char buf[32];
+        snprintf(buf, sizeof(buf), "{{evento:%u}}", (unsigned)e->id);
+        uint32_t id = notes.addNote(e->title, arg.empty() ? std::string(buf) : std::string(buf) + " " + arg);
+        resyncAll();
+        openNoteId(id);
+        snprintf(buf, sizeof(buf), "[OK] Nota #%u criada.", (unsigned)id);
+        footerMsg = buf;
+        return DATA;
     }
 
     Change editCurrent(const std::string &arg) {
@@ -653,7 +671,7 @@ private:
                 out.push_back(HomeLine(contentRow("+" + plural((int)pending.size() - i, "tarefa", "tarefas"), "", false, M)));
                 break;
             }
-            out.push_back(HomeLine(contentRow("[  ] " + pending[i]->title), Item(ITEM_TASK, pending[i]->id)));
+            out.push_back(HomeLine(TaskView::rows(*pending[i], "[  ] ", measure, 1)[0], Item(ITEM_TASK, pending[i]->id)));
         }
 
         // Notas na última linha
@@ -694,9 +712,10 @@ private:
             case ITEM_TASK: {
                 const Task *t = findTask(it.id);
                 if (!t) break;
-                std::vector<std::string> lines = taskLines(*t);
-                s.content(r++) = Row(lines[0], "", isSel);
-                if (lines.size() > 1) s.content(r++) = Row(lines[1]);
+                std::vector<Row> lines = taskLines(*t);
+                lines[0].selected = isSel;
+                s.content(r++) = lines[0];
+                if (lines.size() > 1) s.content(r++) = lines[1];
                 break;
             }
             case ITEM_EVENT: {
@@ -762,7 +781,8 @@ private:
         const bool cursor = NoteView::interactive(lines);
         for (int r = 0; r < Screen::CONTENT_ROWS && top[READ_NOTE] + r < (int)lines.size(); r++) {
             const NoteView::Line &ln = lines[top[READ_NOTE] + r];
-            s.content(r) = Row(ln.text, "", cursor && top[READ_NOTE] + r == sel[READ_NOTE], ln.style);
+            s.content(r) = Row(ln.text, ln.right, cursor && top[READ_NOTE] + r == sel[READ_NOTE], ln.style);
+            s.content(r).rightMuted = !ln.right.empty();
         }
     }
 
@@ -772,22 +792,11 @@ private:
         else if (!footerMsg.empty()) f = Row(TextLayout::fit(measure, footerMsg, Screen::HEADER_TEXT_W), "", false, RowStyle::MUTED);
     }
 
-    // Linhas de uma tarefa na lista: 1, ou 2 se o título não couber (a segunda termina em "..." se ainda faltar)
-    std::vector<std::string> taskLines(const Task &t) const {
+    // Linhas de uma tarefa na lista: 1, ou 2 se o título não couber (spec 01 e 06)
+    std::vector<Row> taskLines(const Task &t) const {
         char buf[24];
         snprintf(buf, sizeof(buf), "#%u %s ", (unsigned)t.id, t.completed ? "[x]" : "[  ]");
-        // Quebra só o título (o prefixo "[  ]" tem espaços que a quebra de linha juntaria)
-        const std::string prefix = buf;
-        std::vector<std::string> w =
-            TextLayout::wrap(measure, t.title, Screen::CONTENT_TEXT_W - measure.width(prefix));
-        std::vector<std::string> out;
-        out.push_back(prefix + (w.empty() ? std::string() : w[0]));
-        if (w.size() > 1) {
-            std::string rest = w[1];
-            for (size_t i = 2; i < w.size(); i++) rest += " " + w[i];
-            out.push_back(TextLayout::fit(measure, rest, Screen::CONTENT_TEXT_W));
-        }
-        return out;
+        return TaskView::rows(t, buf, measure);
     }
 
     // Quantas linhas um item ocupa na lista

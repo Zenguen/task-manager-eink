@@ -10,12 +10,14 @@ struct Row {
     std::string left, right;  // texto à esquerda e alinhado à direita
     bool selected;            // cursor ▶
     RowStyle style;
+    bool rightMuted;          // texto da direita em cinza (contextos da tarefa)
 
     Row(const std::string &l = "", const std::string &r = "", bool sel = false, RowStyle st = RowStyle::NORMAL)
-        : left(l), right(r), selected(sel), style(st) {}
+        : left(l), right(r), selected(sel), style(st), rightMuted(false) {}
 
     bool operator==(const Row &o) const {
-        return left == o.left && right == o.right && selected == o.selected && style == o.style;
+        return left == o.left && right == o.right && selected == o.selected && style == o.style &&
+               rightMuted == o.rightMuted;
     }
     bool operator!=(const Row &o) const { return !(*this == o); }
 };

@@ -57,6 +57,7 @@ inline const std::vector<Section> &sections() {
         {"edit", "põe o texto atual na linha para corrigir"},
         {"edit <título>", "troca o título"},
         {"edit <título> | <texto ou data>", "nota: texto; evento: data"},
+        {"nota [texto]", "no evento: cria nota com ele incluído"},
     }};
     Section nav = {"Navegação", {
         {"page <1-4>", "Início, Tarefas, Eventos, Notas"},

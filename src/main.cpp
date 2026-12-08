@@ -63,6 +63,7 @@ void onChange(ScreenManager::Change c) {
     case ScreenManager::TYPING:       requestRedraw(300); break;
     case ScreenManager::DATA:         requestRedraw(1000); break;
     case ScreenManager::FULL_REFRESH: forceFull = true; requestRedraw(0); break;
+    case ScreenManager::SCREEN_TEST:  renderer.screenTest(); forceFull = true; requestRedraw(0); break;
     default: break;
     }
 }

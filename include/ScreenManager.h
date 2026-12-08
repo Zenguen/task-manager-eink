@@ -27,7 +27,8 @@ public:
         NAV,           // navegação: redesenha na hora
         TYPING,        // digitação no rodapé: espera 300 ms
         DATA,          // dados mudaram por comando: espera 1 s
-        FULL_REFRESH   // "refresh": completa na hora
+        FULL_REFRESH,  // "refresh": completa na hora
+        SCREEN_TEST    // "teste-tela": padrões de diagnóstico, depois completa
     };
 
     static const size_t MAX_LINE = 300;
@@ -361,6 +362,7 @@ private:
             if (cmd == "ok")     { select(); return NAV; }
             if (cmd == "voltar") { back(); return NAV; }
             if (cmd == "refresh") return FULL_REFRESH;
+            if (cmd == "teste-tela") { footerMsg = "[OK] Teste da tela feito. Veja o Serial."; return SCREEN_TEST; }
             if (cmd == "help" || cmd == "ajuda") {
                 commands.execute(cmd);  // também imprime no Serial
                 if (current != HELP) beforeHelp = current;

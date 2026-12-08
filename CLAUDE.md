@@ -110,7 +110,7 @@ edit-event <id> <titulo> | <data>                (vazio mantém; data no formato
 edit [texto]                                     item do cursor; sem texto, põe o atual na linha
 set-now AAAA-MM-DD                               (troca só a data do RTC)
 clear-tasks | clear-notes | clear-events | clear-all   -> pede "sim" no comando seguinte
-next | prev | ok | voltar | page [1-4] | abrir <id> | refresh
+next | prev | ok | voltar | page [1-4] | abrir <id> | refresh | teste-tela
 filtro todos|eventos|aniversarios                contexto <@tag|todos>
 ```
 

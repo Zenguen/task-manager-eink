@@ -59,6 +59,31 @@ public:
 
     const TextMeasurer &measurer() const { return font; }
 
+    // Diagnóstico de riscos na tela ("teste-tela"). Cada padrão fica 5 s.
+    // 1 e 2 vão direto para a tela física, sem a rotação do nosso código: um risco que aparece
+    // neles é da tela/placa (ou da biblioteca). 3 passa pela rotação: um risco só nele é do nosso código.
+    // Depois disso o framebuffer é refeito pela próxima atualização completa.
+    void screenTest() {
+        const size_t size = EPD_WIDTH * EPD_HEIGHT / 2;
+        Serial.println("[TESTE] 1/3: preto, direto na tela (sem rotacao). Procure riscos brancos.");
+        memset(fb, 0x00, size);
+        pushFull();
+        delay(5000);
+        Serial.println("[TESTE] 2/3: cinza medio, direto na tela (sem rotacao).");
+        memset(fb, 0x77, size);
+        pushFull();
+        delay(5000);
+        Serial.println("[TESTE] 3/3: preto passando pela rotacao do retrato.");
+        for (oy = 0; oy < H; oy += EPD_HEIGHT) {
+            bandH = std::min(EPD_HEIGHT, H - oy);
+            memset(strip, 0x00, size);
+            rotateStripInto(oy, bandH);
+        }
+        pushFull();
+        delay(5000);
+        Serial.println("[TESTE] Fim. Risco em 1 e 2 = tela/placa. Risco so em 3 = software.");
+    }
+
     void draw(const Screen &s, const RefreshPolicy::Decision &d) {
         if (d.full) { drawFull(s); return; }
         if (d.rows.empty()) return;
@@ -80,6 +105,13 @@ private:
     FontMeasurer font;
 
     static const uint8_t MUTED_COLOR = 7;  // cinza médio (0 = preto, 15 = branco)
+
+    void pushFull() {
+        epd_poweron();
+        epd_clear();
+        epd_draw_grayscale_image(epd_full_screen(), fb);
+        epd_poweroff();
+    }
 
     // ---------- Completa ----------
     void drawFull(const Screen &s) {

@@ -140,6 +140,7 @@ A vantagem da parcial na S3 em retrato é não piscar a tela inteira, e não a v
 - `abrir <id>`: abre a nota em READ_NOTE.
 - `voltar`: o mesmo que `BACK`.
 - `page <1-4>` passa a usar a ordem Início, Tarefas, Eventos, Notas.
+- `teste-tela`: diagnóstico de riscos. Mostra 5 s cada: (1) preto e (2) cinza médio direto no framebuffer físico, sem a rotação; (3) preto passando pela rotação do retrato. Risco em 1 e 2 = tela/placa (ou biblioteca); só em 3 = nosso código. Depois, atualização completa normal. Mensagens `[TESTE] ...` no Serial.
 
 ## 6. Relógio e bateria
 

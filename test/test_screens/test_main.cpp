@@ -331,6 +331,7 @@ void test_comandos_de_navegacao() {
     TEST_ASSERT_EQUAL(ScreenManager::EVENTS, f.sm.state());
     TEST_ASSERT_EQUAL(ScreenManager::FILTER_BIRTHDAYS_ONLY, f.sm.eventFilter());
     TEST_ASSERT_EQUAL(ScreenManager::FULL_REFRESH, f.type("refresh\n"));
+    TEST_ASSERT_EQUAL(ScreenManager::SCREEN_TEST, f.type("teste-tela\n"));
     f.type("abrir 9\n");
     TEST_ASSERT_EQUAL_STRING("[ERRO] Nota nao encontrada.", f.sm.build().rows[Screen::FOOTER].left.c_str());
 }

@@ -66,6 +66,7 @@ inline const std::vector<Section> &sections() {
         {"listar", "lista tudo no Serial"},
         {"clear-tasks | clear-notes", "apaga tudo do tipo (pede sim)"},
         {"clear-events | clear-all", "apaga tudo do tipo (pede sim)"},
+        {"teste-tela", "padrões para achar riscos na tela (15 s)"},
         {"help", "abre esta ajuda"},
     }};
     s.push_back(keys);

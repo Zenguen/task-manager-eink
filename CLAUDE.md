@@ -22,9 +22,10 @@ Assistente pessoal (tarefas, notas e eventos/aniversários) num e-paper **LilyGo
 4. **O toolchain usa C++11** (xtensa gcc 8.4, padrão gnu++11). Ficam de fora: `auto` em parâmetro de lambda, *structured bindings*, `std::make_unique` e outros recursos de C++14/17.
 5. **Toda atualização da tela é completa:** `epd_clear()` seguido de `epd_draw_grayscale_image(epd_full_screen())`. A tela pisca por 1 a 2 segundos, e o `loop()` fica bloqueado nesse tempo, então cliques são perdidos. Atualização parcial ainda não foi implementada.
 6. **Fontes:** só a `FiraSans` (advance_y 50) e a `Roboto` grande têm acentos (Latin-1, texto em UTF-8). `Roboto12/18/32` são só ASCII. A UI usa FiraSans em tudo, então existe um único tamanho de fonte.
-7. **Datas aproximadas:** `SimpleDate::toTotalDays()` usa `ano*360 + mês*30 + dia`, então "faltam N dias" pode errar por alguns dias. Aniversários (`annual=true`) são guardados com ano 2000 e só usam mês e dia.
+7. **Datas:** `SimpleDate` usa o calendário real (`toTotalDays()` = dias desde 1970-01-01). Aniversários (`annual=true`) são guardados com ano 2000 e só usam mês e dia; 29/02 cai em 28/02 nos anos não bissextos (`EventManager::nextOccurrence`).
 8. **Sem rede.** O RTC é acertado com `__DATE__`/`__TIME__` da compilação se o ano lido for menor que 2025. Também dá para acertar a data com `set-now`.
-9. **`lib_deps` puxa a LilyGo-EPD47 do branch master do git, sem versão fixa.** Uma atualização da biblioteca pode quebrar o build.
+9. **A LilyGo-EPD47 está fixada num commit** do branch `esp32s3` (o padrão do repositório dela, não o `master`). Para atualizar, troque o hash em `platformio.ini` e teste na placa.
+10. **Lógica de negócio sem Arduino:** `*Manager.h`, `Event.h`, `IStorage.h`, `InputService.h` e `Log.h` não podem incluir `Arduino.h` direto (use `LOGF`), senão param de compilar no env `desktop`.
 
 ## Build e gravação
 
@@ -32,7 +33,9 @@ Assistente pessoal (tarefas, notas e eventos/aniversários) num e-paper **LilyGo
 pio run                      # compila (env lilygo-t5-epaper)
 pio run -t upload            # grava
 pio device monitor           # Serial: comandos + logs (115200, echo, envia ao apertar Enter)
-pio run -e desktop           # compila o simulador desktop (test/test_desktop.cpp)
+pio run -e desktop           # compila o simulador desktop (desktop/simulador.cpp)
+pio test -e desktop          # testes da lógica no PC (test/test_core)
+python tools/controle_pc.py  # modo híbrido: o PC faz o papel do teclado e da roda (feche o monitor antes)
 ```
 
 Se a gravação não conectar: segure STR_IO0, aperte e solte RST, solte STR_IO0 e grave de novo. Depois aperte RST.
@@ -43,14 +46,21 @@ Os headers são *header-only* e só são incluídos por `main.cpp`. As fontes da
 
 | Arquivo | Papel |
 |---|---|
-| `src/main.cpp` | Liga as partes: setup, botão (Button2), redesenho com atraso, verificação da virada do dia a cada 60s |
+| `src/main.cpp` | Liga as partes: setup, botão (Button2), entrada do Serial (`handleInput`), redesenho com atraso, verificação da virada do dia a cada 60s |
 | `include/Ui.h` | Páginas, navegação (página + cursor por página), rotação para retrato, quebra de texto e "..." respeitando UTF-8 |
 | `include/SerialCommands.h` | Interpretador de comandos. `feed(char)` aceita entrada de qualquer fonte, incluindo o futuro teclado. `execute(linha)` |
 | `include/Clock.h` | RTC PCF8563 (SensorLib). `today()`, `setToday()`, com data de reserva em memória se o RTC não responder |
-| `include/*Manager.h` | CRUD em memória (`std::vector`) e persistência em JSON (ArduinoJson 7) |
-| `include/StorageService.h` | LittleFS na partição `spiffs` (~3,4MB, `default_16MB.csv`) |
+| `include/*Manager.h` | CRUD em memória (`std::vector`) e persistência em JSON (ArduinoJson 7) via `IStorage&` recebido no construtor |
+| `include/IStorage.h` | Interface de arquivos + `MemoryStorage` (testes) |
+| `include/StorageService.h` | `LittleFsStorage`: LittleFS na partição `spiffs` (~3,4MB, `default_16MB.csv`) |
+| `include/FileStorage.h` | Arquivos no PC (`sim_*.json`), usado pelo simulador |
+| `include/InputService.h` | `InputEvent` e `AnsiInputParser` (setas/Enter/Esc/texto vindos do Serial) |
+| `include/Log.h` | `LOGF`: `Serial.printf` na placa, `printf` no PC |
 | `include/Task.h`, `Note.h`, `Event.h` | Entidades. `Event.h` contém `SimpleDate` |
-| `test/test_desktop.cpp` | Simulador de terminal. **Reimplementa** os gerenciadores em vez de usar os reais, porque os reais dependem de Arduino e LittleFS |
+| `desktop/simulador.cpp` | Simulador de terminal com os gerenciadores reais |
+| `test/test_core/` | Testes Unity (calendário, eventos, gerenciadores, parser de entrada) |
+| `tools/controle_pc.py` | Modo híbrido: manda setas, Enter, Esc e texto do PC para a placa |
+| `docs/specs/` | Specs (SDD). Escreva/atualize antes do código |
 | `boards/T5-ePaper-S3.json` | Definição da placa, copiada da biblioteca |
 
 ### Persistência
@@ -81,6 +91,10 @@ Arquivos `/tasks.json`, `/notes.json` e `/events.json`, cada um com um array JSO
 
 Navegação redesenha na hora. Mudanças de dados via comando redesenham 1s depois do último comando, para juntar vários em um só refresh. A tela também redesenha quando o dia muda.
 
+### Entrada pelo Serial (modo híbrido)
+
+Os bytes do Serial passam pelo `AnsiInputParser`: setas ↑/↓ = item anterior/próximo, ←/→ = página anterior/próxima, Esc = apaga a linha, Enter com a linha vazia = mesma ação de segurar o botão, Enter com texto = executa o comando. Detalhes em `docs/specs/00-fundacao.md`.
+
 ### Comandos (Serial, ou `SerialCommands::feed`)
 
 ```
@@ -102,7 +116,5 @@ As respostas começam com `[OK]` ou `[ERRO]`. Hoje a saída vai sempre para o `S
 - Validar na placa: o botão no GPIO21 e o sentido de `PORTRAIT_ROTATION`.
 - Teclado BlackBerry: ler as teclas no `loop()` e passar para `commands.feed()`. Também falta um jeito de mostrar a linha sendo digitada e as respostas na tela, já que hoje elas só saem no Serial.
 - Atualização parcial da tela, para piscar menos e não bloquear o botão.
-- Datas com o calendário real (meses com 28 a 31 dias e anos bissextos).
-- Separar `StorageService` por uma interface para os gerenciadores reais rodarem no env `desktop`, com testes automáticos. Isso eliminaria a duplicação no `test_desktop.cpp`.
 - Editar itens (hoje só existe criar e apagar; `NoteManager::updateNote` existe mas não tem comando).
 - Prioridade de tarefas na UI.

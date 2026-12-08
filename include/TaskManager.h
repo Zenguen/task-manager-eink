@@ -1,17 +1,21 @@
 #pragma once
 #include "Task.h"
-#include "StorageService.h"
+#include "IStorage.h"
+#include "Log.h"
 #include <ArduinoJson.h>
 #include <vector>
 #include <string>
 
 class TaskManager {
 private:
+    IStorage &storage;
     std::vector<Task> tasks;
     uint32_t nextId = 1;
     const char *filePath = "/tasks.json";
 
 public:
+    explicit TaskManager(IStorage &s) : storage(s) {}
+
     uint32_t addTask(const std::string &title) {
         tasks.emplace_back(nextId, title);
         uint32_t createdId = nextId++;
@@ -55,24 +59,24 @@ public:
         for (const auto &task : tasks) {
             JsonObject obj = array.add<JsonObject>();
             obj["id"] = task.id;
-            obj["title"] = task.title; // ArduinoJson converte std::string sozinho aqui
+            obj["title"] = task.title;
             obj["completed"] = task.completed;
             obj["priority"] = static_cast<int>(task.priority);
         }
 
-        String jsonOutput; // Mantemos o String do Arduino aqui pro StorageService
+        std::string jsonOutput;
         serializeJson(doc, jsonOutput);
-        return StorageService::writeString(filePath, jsonOutput);
+        return storage.write(filePath, jsonOutput);
     }
 
     bool loadFromFile() {
-        String jsonInput = StorageService::readString(filePath);
-        if (jsonInput.isEmpty()) return false;
+        std::string jsonInput;
+        if (!storage.read(filePath, jsonInput) || jsonInput.empty()) return false;
 
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonInput);
         if (error) {
-            Serial.printf("[TASK] Falha ao desserializar JSON: %s\n", error.c_str());
+            LOGF("[TASK] Falha ao desserializar JSON: %s\n", error.c_str());
             return false;
         }
 
@@ -81,8 +85,7 @@ public:
 
         for (JsonObject obj : doc.as<JsonArray>()) {
             uint32_t id = obj["id"];
-            // Aqui forçamos a leitura como std::string nativa do C++
-            std::string title = obj["title"].as<std::string>(); 
+            std::string title = obj["title"].as<std::string>();
             bool completed = obj["completed"] | false;
             int prioInt = obj["priority"] | static_cast<int>(Priority::PRIORITY_MEDIUM);
 
@@ -94,7 +97,7 @@ public:
         }
 
         nextId = highestId + 1;
-        Serial.printf("[TASK] %u tarefas carregadas.\n", tasks.size());
+        LOGF("[TASK] %u tarefas carregadas.\n", (unsigned)tasks.size());
         return true;
     }
 

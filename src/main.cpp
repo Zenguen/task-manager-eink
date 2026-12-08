@@ -9,6 +9,7 @@
 #include "Clock.h"
 #include "Ui.h"
 #include "SerialCommands.h"
+#include "InputService.h"
 
 #ifndef BOARD_HAS_PSRAM
 #error "A T5-4.7 S3 precisa de PSRAM habilitada (-DBOARD_HAS_PSRAM)"
@@ -18,12 +19,14 @@
 // O botão STR_IO0 (GPIO0) NÃO pode ser usado: na S3 ele é a linha CFG_STR da tela.
 const uint8_t NAV_BUTTON_PIN = BUTTON_1;
 
-TaskManager taskMgr;
-NoteManager noteMgr;
-EventManager eventMgr;
+LittleFsStorage storage;
+TaskManager taskMgr(storage);
+NoteManager noteMgr(storage);
+EventManager eventMgr(storage);
 Ui ui(taskMgr, noteMgr, eventMgr);
 SerialCommands commands(taskMgr, noteMgr, eventMgr, ui);
 Button2 navButton;
+AnsiInputParser serialInput;  // modo híbrido: setas/Enter/Esc/texto vindos do PC
 
 bool redrawPending = false;
 uint32_t redrawAt = 0;
@@ -63,6 +66,37 @@ void setupButton() {
     });
 }
 
+// Um evento de entrada (do PC hoje; teclado e roda no futuro). Veja docs/specs/00-fundacao.md.
+void handleInput(const InputEvent &ev) {
+    switch (ev.type) {
+    case InputType::UP:    ui.prevItem(); requestRedraw(0); break;
+    case InputType::DOWN:  ui.nextItem(); requestRedraw(0); break;
+    case InputType::LEFT:  ui.prevPage(); requestRedraw(0); break;
+    case InputType::RIGHT: ui.nextPage(); requestRedraw(0); break;
+    case InputType::SELECT:
+        if (ui.action()) requestRedraw(0);
+        break;
+    case InputType::BACK:
+        if (!commands.lineEmpty()) Serial.println("[OK] Linha apagada.");
+        commands.clearLine();
+        break;
+    case InputType::CHAR:
+        // Enter com a linha vazia = selecionar; com texto = executar o comando
+        if (ev.ch == '\n' && commands.lineEmpty()) { handleInput(InputEvent(InputType::SELECT)); break; }
+        if (commands.feed(ev.ch)) requestRedraw(1000);  // mudanças de dados esperam 1s para juntar comandos
+        break;
+    }
+}
+
+void pollSerialInput() {
+    static std::vector<InputEvent> events;
+    events.clear();
+    uint32_t now = millis();
+    while (Serial.available()) serialInput.feed(static_cast<uint8_t>(Serial.read()), now, events);
+    serialInput.tick(now, events);
+    for (size_t i = 0; i < events.size(); i++) handleInput(events[i]);
+}
+
 void setup() {
     Serial.begin(115200);
     delay(1500);
@@ -73,7 +107,7 @@ void setup() {
     }
 
     Clock::init();
-    StorageService::init();
+    LittleFsStorage::init();
 
     taskMgr.loadFromFile();
     noteMgr.loadFromFile();
@@ -91,8 +125,8 @@ void setup() {
 void loop() {
     navButton.loop();
 
-    // Mudanças de dados esperam 1s (para juntar vários comandos); navegação é imediata
-    if (commands.poll()) requestRedraw(1000);
+    // Navegação redesenha na hora; mudanças de dados esperam 1s (para juntar vários comandos)
+    pollSerialInput();
 
     if (redrawPending && (int32_t)(millis() - redrawAt) >= 0) render();
 

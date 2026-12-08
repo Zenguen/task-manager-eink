@@ -1,17 +1,23 @@
 #pragma once
 #include "Event.h"
-#include "StorageService.h"
+#include "IStorage.h"
+#include "Log.h"
 #include <ArduinoJson.h>
+#include <algorithm>
+#include <utility>
 #include <vector>
 #include <string>
 
 class EventManager {
 private:
+    IStorage &storage;
     std::vector<Event> events;
     uint32_t nextId = 1;
     const char *filePath = "/events.json";
 
 public:
+    explicit EventManager(IStorage &s) : storage(s) {}
+
     uint32_t addEvent(const std::string &title, SimpleDate date, bool isAnnual = false) {
         events.emplace_back(nextId, title, date, isAnnual);
         uint32_t createdId = nextId++;
@@ -53,21 +59,19 @@ public:
             obj["annual"] = e.annual;
         }
 
-        String jsonOutput;
+        std::string jsonOutput;
         serializeJson(doc, jsonOutput);
-        return StorageService::writeString(filePath, jsonOutput);
+        return storage.write(filePath, jsonOutput);
     }
 
     bool loadFromFile() {
-        String jsonInput = StorageService::readString(filePath);
-        if (jsonInput.isEmpty()) {
-            return false;
-        }
+        std::string jsonInput;
+        if (!storage.read(filePath, jsonInput) || jsonInput.empty()) return false;
 
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonInput);
         if (error) {
-            Serial.printf("[EVENT] Falha ao desserializar JSON: %s\n", error.c_str());
+            LOGF("[EVENT] Falha ao desserializar JSON: %s\n", error.c_str());
             return false;
         }
 
@@ -87,23 +91,37 @@ public:
         }
 
         nextId = highestId + 1;
-        Serial.printf("[EVENT] %u eventos carregados da Flash.\n", events.size());
+        LOGF("[EVENT] %u eventos carregados.\n", (unsigned)events.size());
         return true;
     }
 
-    // Dias até o evento a partir de "today" (mesma lógica do simulador desktop).
-    // Eventos anuais (aniversários) "dão a volta" para o ano seguinte se já passaram.
+    // Próxima data em que o evento acontece, vista a partir de "today".
+    // Evento único: a própria data. Aniversário (annual): este ano, ou o próximo se já passou.
+    // Aniversário em 29/02 cai em 28/02 nos anos que não são bissextos.
+    static SimpleDate nextOccurrence(const Event &e, const SimpleDate &today) {
+        if (!e.annual) return e.targetDate;
+        SimpleDate d = onYear(e.targetDate, today.year);
+        if (d.toTotalDays() < today.toTotalDays()) d = onYear(e.targetDate, today.year + 1);
+        return d;
+    }
+
+    // Dias até o evento (negativo = já passou; aniversários nunca são negativos)
     static long daysUntil(const Event &e, const SimpleDate &today) {
-        if (!e.annual) {
-            return e.targetDate.toTotalDays() - today.toTotalDays();
-        }
-        SimpleDate thisYear(today.year, e.targetDate.month, e.targetDate.day);
-        long diff = thisYear.toTotalDays() - today.toTotalDays();
-        if (diff < 0) {
-            SimpleDate nextYear(today.year + 1, e.targetDate.month, e.targetDate.day);
-            diff = nextYear.toTotalDays() - today.toTotalDays();
-        }
-        return diff;
+        return nextOccurrence(e, today).toTotalDays() - today.toTotalDays();
+    }
+
+    // Eventos ordenados: próximos primeiro (mais perto -> mais longe), depois os que já passaram
+    // (mais recente -> mais antigo). Cada item traz os dias até o evento.
+    typedef std::pair<long, const Event *> DatedEvent;
+    std::vector<DatedEvent> sortedByProximity(const SimpleDate &today) const {
+        std::vector<DatedEvent> list;
+        for (const auto &e : events) list.push_back(DatedEvent(daysUntil(e, today), &e));
+        std::stable_sort(list.begin(), list.end(), [](const DatedEvent &a, const DatedEvent &b) {
+            bool fa = a.first >= 0, fb = b.first >= 0;
+            if (fa != fb) return fa;
+            return fa ? a.first < b.first : a.first > b.first;
+        });
+        return list;
     }
 
     const std::vector<Event>& getEvents() const {
@@ -112,5 +130,13 @@ public:
 
     size_t count() const {
         return events.size();
+    }
+
+private:
+    static SimpleDate onYear(const SimpleDate &d, int year) {
+        int day = d.day;
+        int last = SimpleDate::daysInMonth(year, d.month);
+        if (day > last) day = last;  // 29/02 -> 28/02
+        return SimpleDate(year, d.month, day);
     }
 };

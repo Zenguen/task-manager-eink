@@ -39,6 +39,13 @@ inline SimpleDate today() {
     return SimpleDate(dt.getYear(), dt.getMonth(), dt.getDay());
 }
 
+// Data e hora (minutos)
+inline DateTime now() {
+    if (!online()) return DateTime(fallback(), 0, 0);
+    RTC_DateTime dt = rtc().getDateTime();
+    return DateTime(SimpleDate(dt.getYear(), dt.getMonth(), dt.getDay()), dt.getHour(), dt.getMinute());
+}
+
 // Troca só a data, mantendo a hora atual
 inline void setToday(const SimpleDate &d) {
     if (!online()) { fallback() = d; return; }

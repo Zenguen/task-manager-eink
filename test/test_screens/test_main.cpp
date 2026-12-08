@@ -1,0 +1,393 @@
+// Testes das telas (spec 01):  pio test -e desktop
+#include <unity.h>
+#include <string>
+#include <vector>
+
+#include "IStorage.h"
+#include "ScreenManager.h"
+
+struct Fixture {
+    MemoryStorage fs;
+    TaskManager tasks;
+    NoteManager notes;
+    EventManager events;
+    SimpleDate today;
+    std::string printed;
+    CommandProcessor cmd;
+    MonoMeasurer mono;
+    ScreenManager sm;
+
+    Fixture()
+        : tasks(fs), notes(fs), events(fs), today(2026, 12, 8),
+          cmd(tasks, notes, events, [this](const std::string &s) { printed += s; },
+              [this]() { return today; }, [this](const SimpleDate &d) { today = d; }),
+          mono(12), sm(tasks, notes, events, cmd, mono) {
+        sm.setNow(DateTime(today, 18, 34));
+    }
+
+    ScreenManager::Change key(InputType t) { return sm.handle(InputEvent(t)); }
+    ScreenManager::Change type(const std::string &s) {
+        ScreenManager::Change c = ScreenManager::NO_CHANGE;
+        for (size_t i = 0; i < s.size(); i++) c = sm.handle(InputEvent(InputType::CHAR, s[i]));
+        return c;
+    }
+    std::string row(int i) { return sm.build().content(i).left; }
+};
+
+void setUp() {}
+void tearDown() {}
+
+// ---------- Cabeçalho e rodapé ----------
+void test_cabecalho_duas_linhas() {
+    Fixture f;
+    Screen s = f.sm.build(87);
+    TEST_ASSERT_EQUAL_STRING("Terça, 08/12/2026", s.rows[Screen::HEADER_1].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("18:34  87%", s.rows[Screen::HEADER_1].right.c_str());
+    TEST_ASSERT_EQUAL_STRING("Início", s.rows[Screen::HEADER_2].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("18:34", f.sm.build(-1).rows[Screen::HEADER_1].right.c_str());
+}
+
+void test_cabecalho_posicao_na_lista() {
+    Fixture f;
+    f.tasks.addTask("a");
+    f.tasks.addTask("b");
+    f.key(InputType::RIGHT);  // Tarefas
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("Tarefas", s.rows[Screen::HEADER_2].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("2 tarefas", s.rows[Screen::HEADER_2].right.c_str());  // cursor no filtro
+    f.key(InputType::DOWN);
+    f.key(InputType::DOWN);
+    TEST_ASSERT_EQUAL_STRING("2 de 2", f.sm.build().rows[Screen::HEADER_2].right.c_str());
+}
+
+void test_rodape_linha_e_resposta() {
+    Fixture f;
+    TEST_ASSERT_EQUAL(ScreenManager::TYPING, f.type("add-task Pã"));
+    TEST_ASSERT_EQUAL_STRING("> add-task Pã_", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    f.sm.handle(InputEvent(InputType::CHAR, '\b'));  // apaga o "ã" inteiro (2 bytes)
+    TEST_ASSERT_EQUAL_STRING("> add-task P_", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    f.type("ão\n");
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #1 criada.", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    f.key(InputType::DOWN);  // próxima tecla limpa a resposta
+    TEST_ASSERT_EQUAL_STRING("", f.sm.build().rows[Screen::FOOTER].left.c_str());
+}
+
+void test_rodape_mostra_o_final_da_linha_longa() {
+    Fixture f;
+    f.type("add-task uma tarefa com um titulo bem mas bem comprido");
+    std::string footer = f.sm.build().rows[Screen::FOOTER].left;
+    TEST_ASSERT_EQUAL_STRING("...", footer.substr(0, 3).c_str());
+    TEST_ASSERT_EQUAL_STRING("comprido_", footer.substr(footer.size() - 9).c_str());
+    TEST_ASSERT_TRUE(f.mono.width(footer) <= Screen::HEADER_TEXT_W);
+}
+
+void test_esc_apaga_a_linha_antes_de_voltar() {
+    Fixture f;
+    f.key(InputType::RIGHT);
+    f.type("abc");
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::TASKS, f.sm.state());
+    TEST_ASSERT_EQUAL_STRING("", f.sm.line().c_str());
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::HOME, f.sm.state());
+}
+
+// ---------- Navegação ----------
+void test_inicio_abre_secoes() {
+    Fixture f;
+    f.key(InputType::DOWN);  // Eventos
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL(ScreenManager::EVENTS, f.sm.state());
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::HOME, f.sm.state());
+    f.key(InputType::DOWN);
+    f.type("\n");  // Enter com a linha vazia = SELECT
+    TEST_ASSERT_EQUAL(ScreenManager::NOTES, f.sm.state());
+}
+
+void test_esquerda_direita_circulam_secoes() {
+    Fixture f;
+    f.key(InputType::RIGHT); TEST_ASSERT_EQUAL(ScreenManager::TASKS, f.sm.state());
+    f.key(InputType::RIGHT); TEST_ASSERT_EQUAL(ScreenManager::EVENTS, f.sm.state());
+    f.key(InputType::RIGHT); TEST_ASSERT_EQUAL(ScreenManager::NOTES, f.sm.state());
+    f.key(InputType::RIGHT); TEST_ASSERT_EQUAL(ScreenManager::HOME, f.sm.state());
+    f.key(InputType::LEFT);  TEST_ASSERT_EQUAL(ScreenManager::NOTES, f.sm.state());
+}
+
+void test_cursor_nao_da_a_volta_mas_o_botao_da() {
+    Fixture f;
+    f.tasks.addTask("a");
+    f.key(InputType::RIGHT);
+    f.key(InputType::DOWN);
+    TEST_ASSERT_EQUAL(1, f.sm.cursor());
+    TEST_ASSERT_EQUAL(ScreenManager::NO_CHANGE, f.key(InputType::DOWN));
+    TEST_ASSERT_EQUAL(1, f.sm.cursor());
+    TEST_ASSERT_EQUAL(ScreenManager::NAV, f.sm.buttonClick());
+    TEST_ASSERT_EQUAL(0, f.sm.cursor());
+    TEST_ASSERT_EQUAL(ScreenManager::NO_CHANGE, f.key(InputType::UP));
+}
+
+void test_rolagem_mantem_cursor_visivel() {
+    Fixture f;
+    for (int i = 0; i < 30; i++) f.tasks.addTask("t" + std::to_string(i + 1));
+    f.key(InputType::RIGHT);
+    for (int i = 0; i < 20; i++) f.key(InputType::DOWN);  // tarefa #20
+    Screen s = f.sm.build();
+    bool found = false;
+    for (int r = 0; r < Screen::CONTENT_ROWS; r++)
+        if (s.content(r).selected) { found = true; TEST_ASSERT_EQUAL_STRING("#20 [  ] t20", s.content(r).left.c_str()); }
+    TEST_ASSERT_TRUE(found);
+    TEST_ASSERT_TRUE(s.content(Screen::CONTENT_ROWS - 1).selected);  // rolou só o necessário
+}
+
+// ---------- Tarefas ----------
+void test_marcar_tarefa_mantem_cursor_no_item() {
+    Fixture f;
+    f.tasks.addTask("a");
+    f.tasks.addTask("b");
+    f.key(InputType::RIGHT);
+    f.key(InputType::DOWN);  // #1
+    f.key(InputType::SELECT);  // concluída: vai para o fim da lista
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[0].completed);
+    TEST_ASSERT_EQUAL(2, f.sm.cursor());
+    TEST_ASSERT_EQUAL_STRING("#1 [x] a", f.row(2).c_str());
+    TEST_ASSERT_TRUE(f.sm.build().content(2).selected);
+}
+
+void test_apagar_item_selecionado_fica_na_posicao() {
+    Fixture f;
+    f.tasks.addTask("a");
+    f.tasks.addTask("b");
+    f.tasks.addTask("c");
+    f.key(InputType::RIGHT);
+    f.key(InputType::DOWN);
+    f.key(InputType::DOWN);  // #2
+    TEST_ASSERT_EQUAL(ScreenManager::DATA, f.type("del-task 2\n"));
+    TEST_ASSERT_EQUAL(2, f.sm.cursor());  // agora em #3
+    TEST_ASSERT_TRUE(f.sm.build().content(2).selected);
+    TEST_ASSERT_EQUAL_STRING("#3 [  ] c", f.row(2).c_str());
+}
+
+void test_contextos_das_tarefas() {
+    Task t(1, "Soldar teclado @hardware @casa");
+    std::vector<std::string> c = t.contexts();
+    TEST_ASSERT_EQUAL(2, c.size());
+    TEST_ASSERT_EQUAL_STRING("@hardware", c[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("@casa", c[1].c_str());
+    TEST_ASSERT_EQUAL(0, Task(2, "sem contexto @").contexts().size());
+}
+
+void test_filtro_de_contexto() {
+    Fixture f;
+    f.tasks.addTask("Comprar encoder @casa");
+    f.tasks.addTask("Soldar @hardware");
+    f.tasks.addTask("Sem contexto");
+    f.key(InputType::RIGHT);
+    TEST_ASSERT_EQUAL_STRING("Contexto: todos", f.row(0).c_str());
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL_STRING("Contexto: @casa", f.row(0).c_str());
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] Comprar encoder @casa", f.row(1).c_str());
+    TEST_ASSERT_EQUAL_STRING("", f.row(2).c_str());
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL_STRING("Contexto: @hardware", f.row(0).c_str());
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL_STRING("Contexto: todos", f.row(0).c_str());
+    f.type("contexto @hardware\n");
+    TEST_ASSERT_EQUAL_STRING("#2 [  ] Soldar @hardware", f.row(1).c_str());
+}
+
+// ---------- Eventos ----------
+void test_filtro_de_eventos() {
+    Fixture f;
+    f.events.addEvent("Viagem", SimpleDate(2027, 1, 10));
+    f.events.addEvent("Ana", SimpleDate(2000, 12, 9), true);
+    f.key(InputType::RIGHT);
+    f.key(InputType::RIGHT);
+    TEST_ASSERT_EQUAL_STRING("Mostrar: todos", f.row(0).c_str());
+    TEST_ASSERT_EQUAL_STRING("#2  Ana", f.row(1).c_str());
+    TEST_ASSERT_EQUAL_STRING("amanhã", f.sm.build().content(1).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("09/12/2026  · aniversário", f.row(2).c_str());
+    TEST_ASSERT_EQUAL_STRING("#1  Viagem", f.row(3).c_str());
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL_STRING("Mostrar: só eventos", f.row(0).c_str());
+    TEST_ASSERT_EQUAL_STRING("#1  Viagem", f.row(1).c_str());
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL_STRING("#2  Ana", f.row(1).c_str());
+    TEST_ASSERT_EQUAL_STRING("", f.row(3).c_str());
+}
+
+// ---------- Notas ----------
+void test_abrir_e_rolar_nota() {
+    Fixture f;
+    std::string longo;
+    for (int i = 1; i <= 20; i++) longo += "linha" + std::to_string(i) + "\n";
+    f.notes.addNote("Curta", "oi");
+    f.notes.addNote("Longa", longo);
+    f.type("abrir 2\n");
+    TEST_ASSERT_EQUAL(ScreenManager::READ_NOTE, f.sm.state());
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("Longa", s.rows[Screen::HEADER_2].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("linha 1 de 20", s.rows[Screen::HEADER_2].right.c_str());
+    TEST_ASSERT_EQUAL_STRING("linha1", f.row(0).c_str());
+    f.key(InputType::DOWN);
+    TEST_ASSERT_EQUAL_STRING("linha2", f.row(0).c_str());
+    for (int i = 0; i < 10; i++) f.key(InputType::DOWN);
+    TEST_ASSERT_EQUAL_STRING("linha6", f.row(0).c_str());  // 20 linhas - 15 visíveis
+    f.key(InputType::LEFT);  // nota anterior
+    TEST_ASSERT_EQUAL_STRING("Curta", f.sm.build().rows[Screen::HEADER_2].left.c_str());
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::NOTES, f.sm.state());
+    TEST_ASSERT_EQUAL(0, f.sm.cursor());  // cursor na nota que estava aberta
+}
+
+// ---------- Atualização da tela ----------
+void test_mover_cursor_muda_duas_linhas() {
+    Fixture f;
+    f.tasks.addTask("a");
+    f.tasks.addTask("b");
+    f.key(InputType::RIGHT);
+    f.key(InputType::DOWN);
+    Screen before = f.sm.build();
+    f.key(InputType::DOWN);
+    std::vector<int> d = diffRows(before, f.sm.build());
+    TEST_ASSERT_EQUAL(3, d.size());  // 2 linhas do cursor + "1 de 2" -> "2 de 2" no cabeçalho
+    TEST_ASSERT_EQUAL(Screen::HEADER_2, d[0]);
+    TEST_ASSERT_EQUAL(Screen::CONTENT_FIRST + 1, d[1]);
+    TEST_ASSERT_EQUAL(Screen::CONTENT_FIRST + 2, d[2]);
+}
+
+void test_digitar_muda_so_o_rodape() {
+    Fixture f;
+    Screen before = f.sm.build();
+    f.type("a");
+    std::vector<int> d = diffRows(before, f.sm.build());
+    TEST_ASSERT_EQUAL(1, d.size());
+    TEST_ASSERT_EQUAL(Screen::FOOTER, d[0]);
+}
+
+void test_politica_de_atualizacao() {
+    Fixture f;
+    RefreshPolicy p;
+    TEST_ASSERT_TRUE(p.decide(f.sm.build()).full);  // primeiro desenho
+    f.type("a");
+    RefreshPolicy::Decision d = p.decide(f.sm.build());
+    TEST_ASSERT_FALSE(d.full);
+    TEST_ASSERT_EQUAL(1, d.rows.size());
+    TEST_ASSERT_FALSE(p.decide(f.sm.build()).full);  // nada mudou
+    TEST_ASSERT_EQUAL(0, p.decide(f.sm.build()).rows.size());
+    f.key(InputType::BACK);
+    f.key(InputType::RIGHT);  // trocou de estado
+    TEST_ASSERT_TRUE(p.decide(f.sm.build()).full);
+    // completa depois de 20 parciais
+    for (int i = 0; i < RefreshPolicy::FULL_EVERY_N_PARTIALS; i++) {
+        f.type("x");
+        TEST_ASSERT_FALSE(p.decide(f.sm.build()).full);
+    }
+    f.type("x");
+    TEST_ASSERT_TRUE(p.decide(f.sm.build()).full);
+    TEST_ASSERT_TRUE(p.decide(f.sm.build(), true).full);  // "refresh"
+}
+
+void test_faixas_de_linhas() {
+    std::vector<int> rows;
+    rows.push_back(3); rows.push_back(4); rows.push_back(7); rows.push_back(17);
+    std::vector<std::pair<int, int> > b = rowBands(rows);
+    TEST_ASSERT_EQUAL(3, b.size());
+    TEST_ASSERT_EQUAL(3, b[0].first); TEST_ASSERT_EQUAL(4, b[0].second);
+    TEST_ASSERT_EQUAL(7, b[1].first);
+    TEST_ASSERT_EQUAL(17, b[2].first);
+    TEST_ASSERT_EQUAL(0, Screen::rowTop(0));
+    TEST_ASSERT_EQUAL(110, Screen::rowTop(Screen::CONTENT_FIRST));
+    TEST_ASSERT_EQUAL(810, Screen::rowTop(Screen::FOOTER - 1));
+    TEST_ASSERT_EQUAL(870, Screen::rowTop(Screen::FOOTER));
+}
+
+// ---------- Comandos ----------
+void test_comandos_de_dados_e_confirmacao() {
+    Fixture f;
+    f.type("add-event Prova | 2026-12-25\n");
+    TEST_ASSERT_EQUAL_STRING("[OK] Evento #1 criado.", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    f.type("add-event X | 2027-02-29\n");
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: add-event", f.sm.build().rows[Screen::FOOTER].left.substr(0, 21).c_str());
+    f.type("clear-all\n");
+    f.type("next\n");  // não é "sim": cancela (e não navega)
+    TEST_ASSERT_EQUAL(1, f.events.count());
+    f.type("clear-all\nsim\n");
+    TEST_ASSERT_EQUAL(0, f.events.count());
+    f.type("set-now 2027-01-01\n");
+    TEST_ASSERT_TRUE(f.today == SimpleDate(2027, 1, 1));
+    f.type("comando-que-nao-existe\n");
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Comando nao reconhecido.", f.sm.build().rows[Screen::FOOTER].left.substr(0, 31).c_str());
+}
+
+void test_comandos_de_navegacao() {
+    Fixture f;
+    f.type("page 3\n");
+    TEST_ASSERT_EQUAL(ScreenManager::EVENTS, f.sm.state());
+    f.type("voltar\n");
+    TEST_ASSERT_EQUAL(ScreenManager::HOME, f.sm.state());
+    f.type("filtro aniversarios\n");
+    TEST_ASSERT_EQUAL(ScreenManager::EVENTS, f.sm.state());
+    TEST_ASSERT_EQUAL(ScreenManager::FILTER_BIRTHDAYS_ONLY, f.sm.eventFilter());
+    TEST_ASSERT_EQUAL(ScreenManager::FULL_REFRESH, f.type("refresh\n"));
+    f.type("abrir 9\n");
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Nota nao encontrada.", f.sm.build().rows[Screen::FOOTER].left.c_str());
+}
+
+void test_inicio_resume_as_secoes() {
+    Fixture f;
+    f.tasks.addTask("pendente");
+    f.tasks.addTask("feita");
+    f.tasks.toggleTask(2);
+    f.events.addEvent("Natal", SimpleDate(2026, 12, 25));
+    f.events.addEvent("Passou", SimpleDate(2026, 1, 1));
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("Tarefas", s.content(0).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("1 pendente", s.content(0).right.c_str());
+    TEST_ASSERT_TRUE(s.content(0).selected);
+    TEST_ASSERT_EQUAL_STRING("pendente", s.content(1).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("Eventos", s.content(3).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("1 próximo", s.content(3).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("Natal", s.content(4).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("17 d", s.content(4).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("Notas", s.content(6).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("(nenhuma)", s.content(7).left.c_str());
+}
+
+void test_textos_cabem_na_largura() {
+    Fixture f;
+    f.tasks.addTask("um titulo de tarefa enorme que nao cabe de jeito nenhum na linha");
+    f.key(InputType::RIGHT);
+    f.key(InputType::DOWN);
+    Screen s = f.sm.build();
+    TEST_ASSERT_TRUE(f.mono.width(s.content(1).left) <= Screen::CONTENT_TEXT_W);
+    TEST_ASSERT_EQUAL_STRING("...", s.content(1).left.substr(s.content(1).left.size() - 3).c_str());
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_cabecalho_duas_linhas);
+    RUN_TEST(test_cabecalho_posicao_na_lista);
+    RUN_TEST(test_rodape_linha_e_resposta);
+    RUN_TEST(test_rodape_mostra_o_final_da_linha_longa);
+    RUN_TEST(test_esc_apaga_a_linha_antes_de_voltar);
+    RUN_TEST(test_inicio_abre_secoes);
+    RUN_TEST(test_esquerda_direita_circulam_secoes);
+    RUN_TEST(test_cursor_nao_da_a_volta_mas_o_botao_da);
+    RUN_TEST(test_rolagem_mantem_cursor_visivel);
+    RUN_TEST(test_marcar_tarefa_mantem_cursor_no_item);
+    RUN_TEST(test_apagar_item_selecionado_fica_na_posicao);
+    RUN_TEST(test_contextos_das_tarefas);
+    RUN_TEST(test_filtro_de_contexto);
+    RUN_TEST(test_filtro_de_eventos);
+    RUN_TEST(test_abrir_e_rolar_nota);
+    RUN_TEST(test_mover_cursor_muda_duas_linhas);
+    RUN_TEST(test_digitar_muda_so_o_rodape);
+    RUN_TEST(test_politica_de_atualizacao);
+    RUN_TEST(test_faixas_de_linhas);
+    RUN_TEST(test_comandos_de_dados_e_confirmacao);
+    RUN_TEST(test_comandos_de_navegacao);
+    RUN_TEST(test_inicio_resume_as_secoes);
+    RUN_TEST(test_textos_cabem_na_largura);
+    return UNITY_END();
+}

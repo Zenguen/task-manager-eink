@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <cstdint>
+#include <vector>
 
 enum class Priority {
     PRIORITY_LOW,
@@ -16,4 +17,24 @@ struct Task {
 
     Task(uint32_t id, const std::string &title, Priority priority = Priority::PRIORITY_MEDIUM)
         : id(id), title(title), completed(false), priority(priority) {}
+
+    // Contextos: palavras do título que começam com '@' (ex.: "Soldar @hardware").
+    // Ficam no próprio título, então o /tasks.json não muda.
+    std::vector<std::string> contexts() const {
+        std::vector<std::string> out;
+        size_t i = 0;
+        while (i < title.size()) {
+            size_t end = title.find(' ', i);
+            if (end == std::string::npos) end = title.size();
+            if (end - i > 1 && title[i] == '@') out.push_back(title.substr(i, end - i));
+            i = end + 1;
+        }
+        return out;
+    }
+
+    bool hasContext(const std::string &ctx) const {
+        std::vector<std::string> c = contexts();
+        for (size_t i = 0; i < c.size(); i++) if (c[i] == ctx) return true;
+        return false;
+    }
 };

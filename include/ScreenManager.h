@@ -6,6 +6,7 @@
 
 #include "CommandProcessor.h"
 #include "EventManager.h"
+#include "HelpText.h"
 #include "InputService.h"
 #include "NoteManager.h"
 #include "Screen.h"
@@ -17,7 +18,7 @@
 // Spec: docs/specs/01-telas-e-entrada.md
 class ScreenManager {
 public:
-    enum State { HOME, TASKS, EVENTS, NOTES, READ_NOTE, STATE_COUNT };
+    enum State { HOME, TASKS, EVENTS, NOTES, READ_NOTE, HELP, STATE_COUNT };
     enum EventFilter { FILTER_ALL, FILTER_EVENTS_ONLY, FILTER_BIRTHDAYS_ONLY };
 
     // O que mudou, para o main.cpp decidir quando redesenhar
@@ -82,6 +83,10 @@ public:
         case EVENTS:
         case NOTES:     buildList(s); break;
         case READ_NOTE: buildReadNote(s); break;
+        case HELP:
+            for (int r = 0; r < Screen::CONTENT_ROWS && top[HELP] + r < (int)helpRows().size(); r++)
+                s.content(r) = helpRows()[top[HELP] + r];
+            break;
         default: break;
         }
         buildFooter(s);
@@ -121,6 +126,8 @@ private:
     std::string ctxFilter;  // "" = todos
     EventFilter evFilter = FILTER_ALL;
     uint32_t openNote = 0;
+    State beforeHelp = HOME;  // para onde a ajuda volta
+    mutable std::vector<Row> helpCache;  // linhas da ajuda (dependem só da fonte)
     std::string lineBuf;
     std::string footerMsg;
 
@@ -180,7 +187,7 @@ private:
 
     // Depois de uma mudança na lista: mantém o cursor no mesmo item (pelo id) ou na mesma posição
     void resync(State st) {
-        if (st == READ_NOTE) return;
+        if (st == READ_NOTE || st == HELP) return;
         std::vector<Item> l = items(st);
         int found = -1;
         for (size_t i = 0; i < l.size(); i++) if (l[i] == selKey[st]) { found = (int)i; break; }
@@ -211,13 +218,14 @@ private:
 
     // ---------- Navegação ----------
     Change move(int delta, bool wrap) {
-        if (current == READ_NOTE) {
-            int maxTop = std::max(0, (int)noteLines().size() - Screen::CONTENT_ROWS);
-            int t = top[READ_NOTE] + delta;
+        if (current == READ_NOTE || current == HELP) {  // textos: rolam uma linha
+            int total = current == HELP ? (int)helpRows().size() : (int)noteLines().size();
+            int maxTop = std::max(0, total - Screen::CONTENT_ROWS);
+            int t = top[current] + delta;
             if (wrap && t > maxTop) t = 0;
             t = std::max(0, std::min(maxTop, t));
-            if (t == top[READ_NOTE]) return NO_CHANGE;
-            top[READ_NOTE] = t;
+            if (t == top[current]) return NO_CHANGE;
+            top[current] = t;
             return NAV;
         }
         std::vector<Item> l = items(current);
@@ -240,6 +248,7 @@ private:
 
     // Esquerda/direita: seção anterior/próxima (Início → Tarefas → Eventos → Notas); na nota: nota vizinha
     Change side(int delta) {
+        if (current == HELP) return NO_CHANGE;
         if (current == READ_NOTE) {
             const std::vector<Note> &l = notes.getNotes();
             for (size_t i = 0; i < l.size(); i++) {
@@ -269,7 +278,7 @@ private:
 
     Change select() {
         std::vector<Item> l = items(current);
-        if (current == READ_NOTE || l.empty()) return NO_CHANGE;
+        if (current == READ_NOTE || current == HELP || l.empty()) return NO_CHANGE;
         const Item &it = l[sel[current]];
         switch (it.kind) {
         case ITEM_SECTION: return goTo(static_cast<State>(it.id));
@@ -308,6 +317,7 @@ private:
 
     Change back() {
         if (!lineBuf.empty()) { lineBuf.clear(); return TYPING; }
+        if (current == HELP) return goTo(beforeHelp);
         if (current == READ_NOTE) return goTo(NOTES);
         if (current != HOME) return goTo(HOME);
         return NAV;  // o rodapé pode ter sido limpo
@@ -342,6 +352,14 @@ private:
             if (cmd == "ok")     { select(); return NAV; }
             if (cmd == "voltar") { back(); return NAV; }
             if (cmd == "refresh") return FULL_REFRESH;
+            if (cmd == "help" || cmd == "ajuda") {
+                commands.execute(cmd);  // também imprime no Serial
+                if (current != HELP) beforeHelp = current;
+                current = HELP;
+                top[HELP] = 0;
+                footerMsg = "Esc fecha a ajuda.";
+                return NAV;
+            }
             if (CommandProcessor::startsWith(cmd, "page", arg)) {
                 static const State order[] = {HOME, TASKS, EVENTS, NOTES};
                 if (arg.empty()) return side(+1);
@@ -418,7 +436,12 @@ private:
         }
         headerRow(s.rows[Screen::HEADER_1], left, right, false);
 
-        static const char *names[] = {"Início", "Tarefas", "Eventos", "Notas", ""};
+        static const char *names[] = {"Início", "Tarefas", "Eventos", "Notas", "", "Ajuda"};
+        if (current == HELP) {
+            snprintf(buf, sizeof(buf), "linha %d de %d", top[HELP] + 1, (int)helpRows().size());
+            headerRow(s.rows[Screen::HEADER_2], names[HELP], buf, false);
+            return;
+        }
         if (current == READ_NOTE) {
             const Note *n = notes.getNote(openNote);
             std::string pos;
@@ -545,6 +568,26 @@ private:
             s.content(r++) = contentRow(hints[current][0], "", false, RowStyle::MUTED);
             s.content(r++) = contentRow(hints[current][1], "", false, RowStyle::MUTED);
         }
+    }
+
+    // Linhas da ajuda: título de cada seção, depois o comando e, embaixo, o que ele faz (em cinza)
+    const std::vector<Row> &helpRows() const {
+        if (!helpCache.empty()) return helpCache;
+        const std::vector<Help::Section> &secs = Help::sections();
+        for (size_t i = 0; i < secs.size(); i++) {
+            if (i > 0) helpCache.push_back(Row());
+            helpCache.push_back(contentRow(secs[i].title, "", false, RowStyle::TITLE));
+            const std::string indent = "   ";
+            const int descW = Screen::CONTENT_TEXT_W - measure.width(indent);
+            for (size_t j = 0; j < secs[i].entries.size(); j++) {
+                // Quebra em vez de cortar: a ajuda tem que aparecer inteira
+                std::vector<std::string> u = TextLayout::wrap(measure, secs[i].entries[j].usage, Screen::CONTENT_TEXT_W);
+                for (size_t k = 0; k < u.size(); k++) helpCache.push_back(Row(u[k]));
+                std::vector<std::string> d = TextLayout::wrap(measure, secs[i].entries[j].what, descW);
+                for (size_t k = 0; k < d.size(); k++) helpCache.push_back(Row(indent + d[k], "", false, RowStyle::MUTED));
+            }
+        }
+        return helpCache;
     }
 
     void buildReadNote(Screen &s) const {

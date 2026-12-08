@@ -364,6 +364,55 @@ void test_textos_cabem_na_largura() {
     TEST_ASSERT_EQUAL_STRING("...", s.content(1).left.substr(s.content(1).left.size() - 3).c_str());
 }
 
+// ---------- Ajuda ----------
+void test_ajuda_abre_rola_e_volta() {
+    Fixture f;
+    f.key(InputType::RIGHT);  // Tarefas
+    f.type("help\n");
+    TEST_ASSERT_EQUAL(ScreenManager::HELP, f.sm.state());
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("Ajuda", s.rows[Screen::HEADER_2].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("linha 1 de", s.rows[Screen::HEADER_2].right.substr(0, 10).c_str());
+    TEST_ASSERT_EQUAL_STRING("Teclas", s.content(0).left.c_str());
+    TEST_ASSERT_TRUE(s.content(0).style == RowStyle::TITLE);
+    TEST_ASSERT_EQUAL_STRING("Cima / baixo", s.content(1).left.c_str());
+    TEST_ASSERT_TRUE(s.content(2).style == RowStyle::MUTED);
+    TEST_ASSERT_EQUAL_STRING("Esc fecha a ajuda.", s.rows[Screen::FOOTER].left.c_str());
+    TEST_ASSERT_TRUE(f.printed.find("AJUDA") != std::string::npos);  // também no Serial
+    f.key(InputType::DOWN);
+    TEST_ASSERT_EQUAL_STRING("Cima / baixo", f.row(0).c_str());
+    for (int i = 0; i < 200; i++) f.key(InputType::DOWN);
+    TEST_ASSERT_EQUAL_STRING("   abre esta ajuda", f.row(Screen::CONTENT_ROWS - 1).c_str());  // última linha
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::TASKS, f.sm.state());  // volta para onde estava
+}
+
+void test_ajuda_cabe_na_tela() {
+    Fixture f;
+    f.type("help\n");
+    for (int i = 0; i < 80; i++) {
+        Screen s = f.sm.build();
+        for (int r = 0; r < Screen::CONTENT_ROWS; r++) {
+            std::string l = s.content(r).left;
+            TEST_ASSERT_TRUE(l.size() < 3 || l.substr(l.size() - 3) != "...");  // nada cortado
+        }
+        f.key(InputType::DOWN);
+    }
+}
+
+void test_ajuda_no_serial_alinhada() {
+    std::string t = Help::serialText();
+    size_t a = t.find("add-task <título>");
+    size_t b = t.find("del-task <id>");
+    TEST_ASSERT_TRUE(a != std::string::npos && b != std::string::npos);
+    // a descrição começa na mesma coluna (em caracteres) nas duas linhas
+    size_t la = t.rfind('\n', a) + 1, lb = t.rfind('\n', b) + 1;
+    std::string lineA = t.substr(la, t.find('\n', la) - la), lineB = t.substr(lb, t.find('\n', lb) - lb);
+    size_t da = Help::charCount(lineA.substr(0, lineA.find("nova tarefa")));
+    size_t db = Help::charCount(lineB.substr(0, lineB.find("apaga a tarefa")));
+    TEST_ASSERT_EQUAL(da, db);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_cabecalho_duas_linhas);
@@ -389,5 +438,8 @@ int main() {
     RUN_TEST(test_comandos_de_navegacao);
     RUN_TEST(test_inicio_resume_as_secoes);
     RUN_TEST(test_textos_cabem_na_largura);
+    RUN_TEST(test_ajuda_abre_rola_e_volta);
+    RUN_TEST(test_ajuda_cabe_na_tela);
+    RUN_TEST(test_ajuda_no_serial_alinhada);
     return UNITY_END();
 }

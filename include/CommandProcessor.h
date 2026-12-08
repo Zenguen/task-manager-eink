@@ -8,6 +8,7 @@
 #include "TaskManager.h"
 #include "NoteManager.h"
 #include "EventManager.h"
+#include "HelpText.h"
 
 // Interpreta os comandos de dados (C++ puro). A navegação (next, page, abrir...) fica no ScreenManager.
 // Respostas curtas vão para o rodapé da tela; listas longas (help, listar) vão para a saída "print".
@@ -35,20 +36,7 @@ public:
 
     bool awaitingConfirmation() const { return !pendingClear.empty(); }
 
-    static const char *helpText() {
-        return "\n=== COMANDOS ===\n"
-               "  listar                          mostra tudo no Serial\n"
-               "  add-task <titulo>               | toggle-task <id> | del-task <id>\n"
-               "  add-note <titulo> | <texto>     | del-note <id>\n"
-               "  add-event <titulo> | AAAA-MM-DD | del-event <id>\n"
-               "  add-bday <titulo> | MM-DD       (aniversario, repete todo ano)\n"
-               "  set-now AAAA-MM-DD              acerta a data do relogio\n"
-               "  clear-tasks | clear-notes | clear-events | clear-all   (pede confirmacao)\n"
-               "  Navegacao: next | prev | ok | voltar | page <1-4> | abrir <id> | refresh\n"
-               "             filtro todos|eventos|aniversarios | contexto <@tag|todos>\n"
-               "  Teclas: setas navegam, Enter seleciona, Esc volta/apaga a linha\n"
-               "  help\n";
-    }
+    static std::string helpText() { return Help::serialText(); }
 
     // ---------- helpers (também usados pelo ScreenManager) ----------
     static std::string trim(const std::string &s) {
@@ -165,7 +153,7 @@ private:
             return Result(false, std::string("Apagar ") + what + "? Digite sim para confirmar.");
         }
 
-        if (cmd == "help" || cmd == "ajuda") { print(helpText()); return Result(false, "[OK] Ajuda enviada ao Serial."); }
+        if (cmd == "help" || cmd == "ajuda") { print(helpText()); return Result(false, "[OK] Ajuda na tela e no Serial."); }
         if (cmd == "listar" || cmd == "list") { printAll(); return Result(false, "[OK] Lista enviada ao Serial."); }
 
         // Tarefas

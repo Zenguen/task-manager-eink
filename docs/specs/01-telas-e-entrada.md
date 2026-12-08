@@ -68,7 +68,7 @@ Tarefas                         2 de 5
 
 ## 3. Estados e entrada
 
-Estados: `HOME` (Início), `TASKS`, `EVENTS`, `NOTES`, `READ_NOTE`. O `ScreenManager` guarda um cursor e uma posição de rolagem por estado.
+Estados: `HOME` (Início), `TASKS`, `EVENTS`, `NOTES`, `READ_NOTE` e `HELP` (item 8). O `ScreenManager` guarda um cursor e uma posição de rolagem por estado.
 
 | Evento | HOME | TASKS | EVENTS | NOTES | READ_NOTE |
 |---|---|---|---|---|---|
@@ -147,6 +147,15 @@ Memória: o buffer da faixa parcial tem 480 × 540 px / 2 = ~130 KB (faixa de at
 - `diffRows` e `RefreshPolicy`: quais linhas mudam ao mover o cursor (2 linhas), ao digitar (só o rodapé), ao trocar de estado (completa), e a completa depois de 20 parciais.
 - `CommandProcessor`: todos os comandos de hoje + os novos, com as mesmas respostas.
 - `Task::contexts()`.
+- Ajuda: abre, rola até o fim, volta para o estado anterior, nada cortado, colunas do Serial alinhadas.
+
+## 8. Ajuda
+
+- `help` (ou `ajuda`) abre o estado `HELP` na tela e também imprime a ajuda no Serial.
+- O conteúdo fica num lugar só, `include/HelpText.h`: seções (Teclas, Tarefas, Eventos e aniversários, Notas, Navegação, Sistema), cada uma com pares *comando → o que faz*.
+- **Na tela:** título de cada seção como `TITLE`; o comando numa linha e, embaixo, o que ele faz em cinza e recuado. Nada é cortado com "...": textos longos quebram em mais linhas. `UP`/`DOWN` rolam uma linha, a linha 2 do cabeçalho mostra `Ajuda` e `linha N de M`, e o rodapé mostra `Esc fecha a ajuda.`. `BACK` volta para o estado de onde a ajuda foi aberta. `LEFT`/`RIGHT` não fazem nada.
+- **No Serial:** a descrição começa na mesma coluna em todas as linhas (alinhamento por caractere, não por byte, por causa dos acentos).
+- Ao ligar, o Serial mostra só `Digite help para ver as teclas e os comandos.`, em vez da ajuda inteira.
 
 ## Critérios de pronto
 

@@ -1,0 +1,181 @@
+[EPD] Completa: 1911 ms
+[EPD] Parcial: 5 linha(s) em 1 faixa(s), 1838 ms
+[EPD] Parcial: 5 linha(s) em 1 faixa(s), 1842 ms
+[EPD] Completa: 1907 ms
+[EPD] Completa: 1902 ms
+[EPD] Completa: 1922 ms
+[EPD] Completa: 1912 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1802 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1802 ms
+
+================ AJUDA ================
+
+Teclas
+  Cima / baixo                        move o cursor; na nota, rola o texto
+  Esquerda / direita                  seção anterior / próxima
+  Enter (linha vazia)                 seleciona o item
+  Enter (com texto)                   executa o comando
+  Esc                                 apaga a linha; se vazia, volta
+  Botão: clique                       próximo item
+  Botão: duplo clique                 próxima seção
+  Botão: segurar                      seleciona o item
+
+Tarefas
+  add-task <título>                   nova tarefa; use @contexto no título
+  toggle-task <id>                    marca ou desmarca
+  del-task <id>                       apaga a tarefa
+  contexto <@tag|todos>               filtra a lista por contexto
+
+Eventos e aniversários
+  add-event <título> | AAAA-MM-DD     novo evento
+  add-bday <nome> | MM-DD             aniversário, repete todo ano
+  del-event <id>                      apaga o evento
+  filtro todos|eventos|aniversarios   filtra a lista
+
+Notas
+  add-note <título> | <texto>         nova nota
+  abrir <id>                          abre a nota
+  del-note <id>                       apaga a nota
+
+Navegação
+  page <1-4>                          Início, Tarefas, Eventos, Notas
+  next | prev                         item próximo / anterior
+  ok | voltar                         seleciona / volta
+  refresh                             redesenha a tela inteira
+
+Sistema
+  set-now AAAA-MM-DD                  acerta a data do relógio
+  listar                              lista tudo no Serial
+  clear-tasks | clear-notes           apaga tudo do tipo (pede sim)
+  clear-events | clear-all            apaga tudo do tipo (pede sim)
+  help                                abre esta ajuda
+
+Respostas começam com [OK] ou [ERRO] e aparecem no rodapé da tela.
+
+[OK] Ajuda na tela e no Serial.
+[EPD] Completa: 1948 ms
+[EPD] Completa: 1945 ms
+[EPD] Completa: 1941 ms
+[EPD] Completa: 1943 ms
+[EPD] Completa: 1942 ms
+[EPD] Completa: 1945 ms
+[EPD] Completa: 1948 ms
+[EPD] Completa: 1943 ms
+[EPD] Completa: 1943 ms
+[EPD] Completa: 1943 ms
+[EPD] Completa: 1948 ms
+[EPD] Completa: 1933 ms
+[EPD] Completa: 1930 ms
+[EPD] Completa: 1932 ms
+[EPD] Completa: 1934 ms
+[EPD] Completa: 1932 ms
+[EPD] Completa: 1935 ms
+[EPD] Completa: 1939 ms
+[EPD] Completa: 1937 ms
+[EPD] Completa: 1941 ms
+[EPD] Completa: 1942 ms
+[EPD] Completa: 1940 ms
+[EPD] Completa: 1942 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1801 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1802 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1803 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1805 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1805 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1806 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1806 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1806 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1805 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1805 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1805 ms
+[OK] Evento #1 criado.
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1805 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1801 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1802 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1803 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1803 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[EPD] Completa: 1947 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[OK] Aniversario #2 criado.
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1806 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1802 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1801 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1802 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1803 ms
+[EPD] Completa: 1911 ms
+[EPD] Completa: 1914 ms
+[EPD] Parcial: 6 linha(s) em 1 faixa(s), 1845 ms
+[EPD] Parcial: 3 linha(s) em 1 faixa(s), 1816 ms
+[EPD] Parcial: 4 linha(s) em 2 faixa(s), 3629 ms
+[EPD] Completa: 1902 ms
+[EPD] Completa: 1925 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1801 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1802 ms
+
+================ AJUDA ================
+
+Teclas
+  Cima / baixo                        move o cursor; na nota, rola o texto
+  Esquerda / direita                  seção anterior / próxima
+  Enter (linha vazia)                 seleciona o item
+  Enter (com texto)                   executa o comando
+  Esc                                 apaga a linha; se vazia, volta
+  Botão: clique                       próximo item
+  Botão: duplo clique                 próxima seção
+  Botão: segurar                      seleciona o item
+
+Tarefas
+  add-task <título>                   nova tarefa; use @contexto no título
+  toggle-task <id>                    marca ou desmarca
+  del-task <id>                       apaga a tarefa
+  contexto <@tag|todos>               filtra a lista por contexto
+
+Eventos e aniversários
+  add-event <título> | AAAA-MM-DD     novo evento
+  add-bday <nome> | MM-DD             aniversário, repete todo ano
+  del-event <id>                      apaga o evento
+  filtro todos|eventos|aniversarios   filtra a lista
+
+Notas
+  add-note <título> | <texto>         nova nota
+  abrir <id>                          abre a nota
+  del-note <id>                       apaga a nota
+
+Navegação
+  page <1-4>                          Início, Tarefas, Eventos, Notas
+  next | prev                         item próximo / anterior
+  ok | voltar                         seleciona / volta
+  refresh                             redesenha a tela inteira
+
+Sistema
+  set-now AAAA-MM-DD                  acerta a data do relógio
+  listar                              lista tudo no Serial
+  clear-tasks | clear-notes           apaga tudo do tipo (pede sim)
+  clear-events | clear-all            apaga tudo do tipo (pede sim)
+  help                                abre esta ajuda
+
+Respostas começam com [OK] ou [ERRO] e aparecem no rodapé da tela.
+
+[OK] Ajuda na tela e no Serial.
+[EPD] Completa: 1949 ms
+[EPD] Completa: 1946 ms
+[EPD] Completa: 1934 ms
+[EPD] Completa: 1944 ms
+[BAT] 4.25 V
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1801 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1803 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1803 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1804 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1805 ms
+[OK] Data definida: 08/12/2026
+[EPD] Completa: 1951 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1801 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1800 ms
+[EPD] Parcial: 1 linha(s) em 1 faixa(s), 1801 ms
+[EPD] Completa: 1924 ms

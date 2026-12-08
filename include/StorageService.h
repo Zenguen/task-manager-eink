@@ -1,8 +1,10 @@
 #pragma once
 #include <Arduino.h>
 #include <LittleFS.h>
+#include "IStorage.h"
 
-class StorageService {
+// LittleFS na partição "spiffs" da placa
+class LittleFsStorage : public IStorage {
 public:
     static bool init() {
         // Inicializa o sistema de arquivos; formata automaticamente se for a primeira execução
@@ -14,28 +16,33 @@ public:
         return true;
     }
 
-    static bool writeString(const char *path, const String &data) {
-        File file = LittleFS.open(path, "w");
+    bool write(const std::string &path, const std::string &data) override {
+        File file = LittleFS.open(path.c_str(), "w");
         if (!file) {
-            Serial.printf("[STORAGE] Falha ao abrir %s para escrita.\n", path);
+            Serial.printf("[STORAGE] Falha ao abrir %s para escrita.\n", path.c_str());
             return false;
         }
-        file.print(data);
+        size_t written = file.write(reinterpret_cast<const uint8_t *>(data.data()), data.size());
         file.close();
-        return true;
+        return written == data.size();
     }
 
-    static String readString(const char *path) {
-        if (!LittleFS.exists(path)) {
-            return "";
-        }
-        File file = LittleFS.open(path, "r");
+    bool read(const std::string &path, std::string &out) override {
+        if (!LittleFS.exists(path.c_str())) return false;
+        File file = LittleFS.open(path.c_str(), "r");
         if (!file) {
-            Serial.printf("[STORAGE] Falha ao abrir %s para leitura.\n", path);
-            return "";
+            Serial.printf("[STORAGE] Falha ao abrir %s para leitura.\n", path.c_str());
+            return false;
         }
-        String data = file.readString();
+        out.clear();
+        out.reserve(file.size());
+        uint8_t buf[256];
+        while (file.available()) {
+            size_t n = file.read(buf, sizeof(buf));
+            if (n == 0) break;
+            out.append(reinterpret_cast<const char *>(buf), n);
+        }
         file.close();
-        return data;
+        return true;
     }
 };

@@ -45,6 +45,7 @@ public:
     Page page() const { return current; }
     void setPage(int p) { current = static_cast<Page>(((p % PAGE_COUNT) + PAGE_COUNT) % PAGE_COUNT); }
     void nextPage() { setPage(current + 1); }
+    void prevPage() { setPage(current - 1); }
 
     void nextItem() { moveCursor(+1); }
     void prevItem() { moveCursor(-1); }
@@ -73,18 +74,8 @@ public:
         epd_poweroff();
     }
 
-    // Eventos ordenados: próximos primeiro (mais perto -> mais longe), depois os que já passaram
-    typedef std::pair<long, const Event *> DatedEvent;
-    std::vector<DatedEvent> sortedEvents(const SimpleDate &today) const {
-        std::vector<DatedEvent> list;
-        for (const auto &e : events.getEvents()) list.push_back({EventManager::daysUntil(e, today), &e});
-        std::sort(list.begin(), list.end(), [](const DatedEvent &a, const DatedEvent &b) {
-            bool fa = a.first >= 0, fb = b.first >= 0;
-            if (fa != fb) return fa;
-            return fa ? a.first < b.first : a.first > b.first;
-        });
-        return list;
-    }
+    typedef EventManager::DatedEvent DatedEvent;
+    std::vector<DatedEvent> sortedEvents(const SimpleDate &today) const { return events.sortedByProximity(today); }
 
 private:
     TaskManager &tasks;
@@ -229,18 +220,14 @@ private:
 
     static std::string dateLabel(const Event &e, const SimpleDate &today) {
         char buf[16];
-        int year = e.targetDate.year;
-        if (e.annual) year = today.year + ((today.month * 100 + today.day) > (e.targetDate.month * 100 + e.targetDate.day) ? 1 : 0);
-        snprintf(buf, sizeof(buf), "%02d/%02d/%04d", e.targetDate.day, e.targetDate.month, year);
+        SimpleDate d = EventManager::nextOccurrence(e, today);
+        snprintf(buf, sizeof(buf), "%02d/%02d/%04d", d.day, d.month, d.year);
         return buf;
     }
 
     static const char *weekdayName(const SimpleDate &d) {
-        static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
         static const char *names[] = {"Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"};
-        int y = d.year - (d.month < 3 ? 1 : 0);
-        int w = (y + y / 4 - y / 100 + y / 400 + t[(d.month - 1) % 12] + d.day) % 7;
-        return names[w];
+        return names[d.weekday()];
     }
 
     // ---------- Páginas ----------

@@ -14,18 +14,15 @@ public:
     SerialCommands(TaskManager &t, NoteManager &n, EventManager &e, Ui &ui)
         : tasks(t), notes(n), events(e), ui(ui) {}
 
-    // Chame no loop(). Retorna true quando a tela precisa ser redesenhada.
-    bool poll() {
-        bool redraw = false;
-        while (Serial.available()) redraw |= feed(Serial.read());
-        return redraw;
-    }
-
     // Recebe um caractere de qualquer fonte (Serial hoje, teclado físico no futuro).
     // Enter executa a linha; Backspace apaga o último caractere.
     bool feed(char c) {
         if (c == '\r') return false;
-        if (c == '\b' || c == 0x7F) { if (!buffer.empty()) buffer.pop_back(); return false; }
+        if (c == '\b' || c == 0x7F) {  // apaga um caractere inteiro, mesmo acentuado (UTF-8)
+            while (!buffer.empty() && (static_cast<uint8_t>(buffer.back()) & 0xC0) == 0x80) buffer.pop_back();
+            if (!buffer.empty()) buffer.pop_back();
+            return false;
+        }
         if (c == '\n') {
             std::string line = buffer;
             buffer.clear();
@@ -34,6 +31,9 @@ public:
         if (buffer.size() < 300) buffer += c;
         return false;
     }
+
+    bool lineEmpty() const { return buffer.empty(); }
+    void clearLine() { buffer.clear(); }
 
     // Executa um comando completo. Retorna true quando a tela precisa ser redesenhada.
     bool execute(const std::string &cmd) { return handle(cmd); }
@@ -94,17 +94,16 @@ private:
         return !left.empty();
     }
 
-    static bool validDay(int m, int d) { return m >= 1 && m <= 12 && d >= 1 && d <= 31; }
-
     static bool parseFullDate(const std::string &s, SimpleDate &out) {
         int y, m, d;
-        if (sscanf(s.c_str(), "%d-%d-%d", &y, &m, &d) != 3 || y < 2000 || !validDay(m, d)) return false;
+        if (sscanf(s.c_str(), "%d-%d-%d", &y, &m, &d) != 3 || y < 2000) return false;
         out = SimpleDate(y, m, d);
-        return true;
+        return out.isValid();  // calendário real: rejeita 31/04, 29/02 fora de ano bissexto
     }
 
+    // Aniversários são guardados no ano 2000 (bissexto), então 02-29 é aceito
     static bool parseMonthDay(const std::string &s, int &m, int &d) {
-        return sscanf(s.c_str(), "%d-%d", &m, &d) == 2 && validDay(m, d);
+        return sscanf(s.c_str(), "%d-%d", &m, &d) == 2 && SimpleDate(2000, m, d).isValid();
     }
 
     static void ok(const char *fmt, uint32_t id) {

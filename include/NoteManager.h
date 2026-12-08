@@ -1,17 +1,21 @@
 #pragma once
 #include "Note.h"
-#include "StorageService.h"
+#include "IStorage.h"
+#include "Log.h"
 #include <ArduinoJson.h>
 #include <vector>
 #include <string>
 
 class NoteManager {
 private:
+    IStorage &storage;
     std::vector<Note> notes;
     uint32_t nextId = 1;
     const char *filePath = "/notes.json";
 
 public:
+    explicit NoteManager(IStorage &s) : storage(s) {}
+
     uint32_t addNote(const std::string &title, const std::string &content = "") {
         notes.emplace_back(nextId, title, content);
         uint32_t createdId = nextId++;
@@ -67,19 +71,19 @@ public:
             obj["content"] = note.content;
         }
 
-        String jsonOutput;
+        std::string jsonOutput;
         serializeJson(doc, jsonOutput);
-        return StorageService::writeString(filePath, jsonOutput);
+        return storage.write(filePath, jsonOutput);
     }
 
     bool loadFromFile() {
-        String jsonInput = StorageService::readString(filePath);
-        if (jsonInput.isEmpty()) return false;
+        std::string jsonInput;
+        if (!storage.read(filePath, jsonInput) || jsonInput.empty()) return false;
 
         JsonDocument doc;
         DeserializationError error = deserializeJson(doc, jsonInput);
         if (error) {
-            Serial.printf("[NOTE] Falha: %s\n", error.c_str());
+            LOGF("[NOTE] Falha: %s\n", error.c_str());
             return false;
         }
 
@@ -96,7 +100,7 @@ public:
         }
 
         nextId = highestId + 1;
-        Serial.printf("[NOTE] %u notas carregadas.\n", notes.size());
+        LOGF("[NOTE] %u notas carregadas.\n", (unsigned)notes.size());
         return true;
     }
 

@@ -49,6 +49,13 @@ public:
         return nullptr;
     }
 
+    // Apaga todos os itens e reinicia a numeração dos IDs
+    bool clear() {
+        notes.clear();
+        nextId = 1;
+        return saveToFile();
+    }
+
     bool saveToFile() {
         JsonDocument doc;
         JsonArray array = doc.to<JsonArray>();

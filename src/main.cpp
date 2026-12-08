@@ -44,22 +44,6 @@ void render() {
     Serial.println("[EPD] Tela atualizada.");
 }
 
-void seedExampleData(const SimpleDate &today) {
-    if (taskMgr.count() == 0) {
-        taskMgr.addTask("Testar a tela e-paper");
-        uint32_t id = taskMgr.addTask("Receber a T5-4.7 S3");
-        taskMgr.toggleTask(id);
-    }
-    if (noteMgr.count() == 0) {
-        noteMgr.addNote("Ideias de Layout", "Usar fonte 16px para listas e 24px para o relogio.");
-        noteMgr.addNote("Atalhos do botão", "Clique: próximo item. Duplo clique: próxima página. Segurar: marcar/desmarcar tarefa.");
-    }
-    if (eventMgr.count() == 0) {
-        eventMgr.addEvent("Ano Novo", SimpleDate(today.year + 1, 1, 1));
-        eventMgr.addEvent("Natal", SimpleDate(2000, 12, 25), true);
-    }
-}
-
 void setupButton() {
     navButton.begin(NAV_BUTTON_PIN);
     navButton.setLongClickTime(700);
@@ -94,7 +78,6 @@ void setup() {
     taskMgr.loadFromFile();
     noteMgr.loadFromFile();
     eventMgr.loadFromFile();
-    seedExampleData(Clock::today());
 
     setupButton();
 

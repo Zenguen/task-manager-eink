@@ -17,18 +17,26 @@ public:
     // Chame no loop(). Retorna true quando a tela precisa ser redesenhada.
     bool poll() {
         bool redraw = false;
-        while (Serial.available()) {
-            char c = Serial.read();
-            if (c == '\r') continue;
-            if (c == '\n') {
-                redraw |= handle(trim(buffer));
-                buffer.clear();
-            } else if (buffer.size() < 300) {
-                buffer += c;
-            }
-        }
+        while (Serial.available()) redraw |= feed(Serial.read());
         return redraw;
     }
+
+    // Recebe um caractere de qualquer fonte (Serial hoje, teclado físico no futuro).
+    // Enter executa a linha; Backspace apaga o último caractere.
+    bool feed(char c) {
+        if (c == '\r') return false;
+        if (c == '\b' || c == 0x7F) { if (!buffer.empty()) buffer.pop_back(); return false; }
+        if (c == '\n') {
+            std::string line = buffer;
+            buffer.clear();
+            return execute(trim(line));
+        }
+        if (buffer.size() < 300) buffer += c;
+        return false;
+    }
+
+    // Executa um comando completo. Retorna true quando a tela precisa ser redesenhada.
+    bool execute(const std::string &cmd) { return handle(cmd); }
 
     void printHelp() {
         Serial.println(
@@ -39,6 +47,7 @@ public:
             "  add-event <titulo> | AAAA-MM-DD | del-event <id>\n"
             "  add-bday <titulo> | MM-DD       (aniversario, repete todo ano)\n"
             "  set-now AAAA-MM-DD              acerta a data do relogio\n"
+            "  clear-tasks | clear-notes | clear-events | clear-all   (pede confirmacao)\n"
             "  Navegacao: next | prev | page <1-4> | ok | refresh\n"
             "  help\n");
     }
@@ -49,6 +58,7 @@ private:
     EventManager &events;
     Ui &ui;
     std::string buffer;
+    std::string pendingClear;  // clear-* aguardando confirmação ("tasks", "notes", "events", "all")
 
     // ---------- helpers ----------
     static std::string trim(const std::string &s) {
@@ -137,6 +147,27 @@ private:
         if (cmd.empty()) return false;
         std::string arg, a, b;
         uint32_t id;
+
+        // Resposta à confirmação de um clear-* pedido no comando anterior
+        if (!pendingClear.empty()) {
+            std::string what = pendingClear;
+            pendingClear.clear();
+            if (cmd != "sim") { Serial.println("[OK] Limpeza cancelada."); return false; }
+            if (what == "tasks" || what == "all") tasks.clear();
+            if (what == "notes" || what == "all") notes.clear();
+            if (what == "events" || what == "all") events.clear();
+            Serial.println("[OK] Dados apagados.");
+            return true;
+        }
+        if (cmd == "clear-tasks" || cmd == "clear-notes" || cmd == "clear-events" || cmd == "clear-all") {
+            pendingClear = cmd.substr(6);  // tira o "clear-"
+            const char *what = pendingClear == "tasks"  ? "TODAS as tarefas"
+                             : pendingClear == "notes"  ? "TODAS as notas"
+                             : pendingClear == "events" ? "TODOS os eventos"
+                                                        : "TODAS as tarefas, notas e eventos";
+            Serial.printf("Isso apaga %s. Digite 'sim' para confirmar (qualquer outra coisa cancela):\n", what);
+            return false;
+        }
 
         if (cmd == "help" || cmd == "ajuda") { printHelp(); return false; }
         if (cmd == "listar" || cmd == "list") { printAll(); return false; }

@@ -140,14 +140,6 @@ Memória: o buffer da faixa parcial tem 480 × 540 px / 2 = ~130 KB (faixa de at
 - Bateria: `analogRead(BATT_PIN)` (GPIO14) com `epd_poweron()` ligado, tensão = leitura / 4095 × 2 × 3,3 × vref. Mostra `%` entre 3,3 V (0%) e 4,2 V (100%), de forma linear. Fora de 3,0–4,3 V (sem bateria, só USB) não mostra nada. Lido a cada 5 minutos.
 - Valores a confirmar na placa: o divisor de tensão e se a leitura sem bateria fica mesmo fora da faixa.
 
-## 8. Ajuda
-
-- `help` (ou `ajuda`) abre o estado `HELP` na tela e também imprime a ajuda no Serial.
-- O conteúdo fica num lugar só, `include/HelpText.h`: seções (Teclas, Tarefas, Eventos e aniversários, Notas, Navegação, Sistema), cada uma com pares *comando → o que faz*.
-- **Na tela:** título de cada seção como `TITLE`; o comando numa linha e, embaixo, o que ele faz em cinza e recuado. Nada é cortado com "...": textos longos quebram em mais linhas. `UP`/`DOWN` rolam uma linha, a linha 2 do cabeçalho mostra `Ajuda` e `linha N de M`, e o rodapé mostra `Esc fecha a ajuda.`. `BACK` volta para o estado de onde a ajuda foi aberta. `LEFT`/`RIGHT` não fazem nada.
-- **No Serial:** a descrição começa na mesma coluna em todas as linhas (alinhamento por caractere, não por byte, por causa dos acentos).
-- Ao ligar, o Serial mostra só `Digite help para ver as teclas e os comandos.`, em vez da ajuda inteira.
-
 ## 7. Testes no PC (`pio test -e desktop`)
 
 - `ScreenManager`: navegação em cada estado, cursores que não dão a volta, `BACK`, filtros de contexto e de eventos, cursor preso pelo `id` depois de apagar/marcar.
@@ -155,6 +147,15 @@ Memória: o buffer da faixa parcial tem 480 × 540 px / 2 = ~130 KB (faixa de at
 - `diffRows` e `RefreshPolicy`: quais linhas mudam ao mover o cursor (2 linhas), ao digitar (só o rodapé), ao trocar de estado (completa), e a completa depois de 20 parciais.
 - `CommandProcessor`: todos os comandos de hoje + os novos, com as mesmas respostas.
 - `Task::contexts()`.
+- Ajuda: abre, rola até o fim, volta para o estado anterior, nada cortado, colunas do Serial alinhadas.
+
+## 8. Ajuda
+
+- `help` (ou `ajuda`) abre o estado `HELP` na tela e também imprime a ajuda no Serial.
+- O conteúdo fica num lugar só, `include/HelpText.h`: seções (Teclas, Tarefas, Eventos e aniversários, Notas, Navegação, Sistema), cada uma com pares *comando → o que faz*.
+- **Na tela:** título de cada seção como `TITLE`; o comando numa linha e, embaixo, o que ele faz em cinza e recuado. Nada é cortado com "...": textos longos quebram em mais linhas. `UP`/`DOWN` rolam uma linha, a linha 2 do cabeçalho mostra `Ajuda` e `linha N de M`, e o rodapé mostra `Esc fecha a ajuda.`. `BACK` volta para o estado de onde a ajuda foi aberta. `LEFT`/`RIGHT` não fazem nada.
+- **No Serial:** a descrição começa na mesma coluna em todas as linhas (alinhamento por caractere, não por byte, por causa dos acentos).
+- Ao ligar, o Serial mostra só `Digite help para ver as teclas e os comandos.`, em vez da ajuda inteira.
 
 ## Critérios de pronto
 

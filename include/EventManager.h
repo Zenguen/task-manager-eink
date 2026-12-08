@@ -84,6 +84,21 @@ public:
         return true;
     }
 
+    // Dias até o evento a partir de "today" (mesma lógica do simulador desktop).
+    // Eventos anuais (aniversários) "dão a volta" para o ano seguinte se já passaram.
+    static long daysUntil(const Event &e, const SimpleDate &today) {
+        if (!e.annual) {
+            return e.targetDate.toTotalDays() - today.toTotalDays();
+        }
+        SimpleDate thisYear(today.year, e.targetDate.month, e.targetDate.day);
+        long diff = thisYear.toTotalDays() - today.toTotalDays();
+        if (diff < 0) {
+            SimpleDate nextYear(today.year + 1, e.targetDate.month, e.targetDate.day);
+            diff = nextYear.toTotalDays() - today.toTotalDays();
+        }
+        return diff;
+    }
+
     const std::vector<Event>& getEvents() const {
         return events;
     }

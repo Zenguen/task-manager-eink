@@ -50,7 +50,7 @@ def section(title, entries):
         ('ROWBACKGROUNDS',(0,0),(-1,-1),[colors.white, BAND]),
         ('LINEBELOW',(0,-1),(-1,-1),0.5,RULE),
     ]))
-    return KeepTogether([Paragraph(escape(title), st_h), t, Spacer(1,5*mm)])
+    return KeepTogether([Paragraph(escape(title), st_h), t, Spacer(1,3.5*mm)])
 
 by_title=dict(sections)
 titles=[s[0] for s in sections]

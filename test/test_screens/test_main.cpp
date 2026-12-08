@@ -441,6 +441,102 @@ void test_ajuda_no_serial_alinhada() {
     TEST_ASSERT_EQUAL(da, db);
 }
 
+// ---------- Edição (spec 03) ----------
+std::string run(Fixture &f, const char *cmd) { return f.cmd.execute(cmd).response; }
+
+void test_edit_task_por_id() {
+    Fixture f;
+    f.tasks.addTask("velho");
+    f.tasks.toggleTask(1);
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #1 editada.", run(f, "edit-task 1 Pão @casa").c_str());
+    TEST_ASSERT_EQUAL_STRING("Pão @casa", f.tasks.getTasks()[0].title.c_str());
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[0].completed);
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: edit-task <id> <titulo>", run(f, "edit-task 1").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: edit-task <id> <titulo>", run(f, "edit-task x y").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Tarefa nao encontrada.", run(f, "edit-task 9 y").c_str());
+}
+
+void test_edit_note_por_id() {
+    Fixture f;
+    f.notes.addNote("T", "texto");
+    run(f, "edit-note 1 Novo");  // sem "|": só o título
+    TEST_ASSERT_EQUAL_STRING("Novo", f.notes.getNote(1)->title.c_str());
+    TEST_ASSERT_EQUAL_STRING("texto", f.notes.getNote(1)->content.c_str());
+    run(f, "edit-note 1 | outro texto");  // título vazio mantém
+    TEST_ASSERT_EQUAL_STRING("Novo", f.notes.getNote(1)->title.c_str());
+    TEST_ASSERT_EQUAL_STRING("outro texto", f.notes.getNote(1)->content.c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Nota #1 editada.", run(f, "edit-note 1 Final |").c_str());  // texto vazio apaga
+    TEST_ASSERT_EQUAL_STRING("Final", f.notes.getNote(1)->title.c_str());
+    TEST_ASSERT_EQUAL_STRING("", f.notes.getNote(1)->content.c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Nota nao encontrada.", run(f, "edit-note 5 x").c_str());
+}
+
+void test_edit_event_por_id() {
+    Fixture f;
+    f.events.addEvent("Prova", SimpleDate(2026, 12, 20));
+    f.events.addEvent("Ana", SimpleDate(2000, 5, 3), true);
+    TEST_ASSERT_EQUAL_STRING("[OK] Evento #1 editado.", run(f, "edit-event 1 | 2027-01-15").c_str());
+    const Event &e = f.events.getEvents()[0];
+    TEST_ASSERT_EQUAL_STRING("Prova", e.title.c_str());
+    TEST_ASSERT_TRUE(e.targetDate == SimpleDate(2027, 1, 15));
+    run(f, "edit-event 1 Prova final");
+    TEST_ASSERT_TRUE(f.events.getEvents()[0].targetDate == SimpleDate(2027, 1, 15));
+    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #2 editado.", run(f, "edit-event 2 Ana Maria | 02-29").c_str());
+    TEST_ASSERT_TRUE(f.events.getEvents()[1].annual);
+    TEST_ASSERT_TRUE(f.events.getEvents()[1].targetDate == SimpleDate(2000, 2, 29));
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Aniversario usa MM-DD.",
+                             run(f, "edit-event 2 | 2027-01-01").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: edit-event <id> <titulo> | AAAA-MM-DD", run(f, "edit-event 1 | 2027-02-30").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Nada para mudar.", run(f, "edit-event 1 |").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Evento nao encontrado.", run(f, "edit-event 7 x").c_str());
+}
+
+std::string footer(Fixture &f) { return f.sm.build().rows[Screen::FOOTER].left; }
+
+void test_edit_do_cursor_tarefa() {
+    Fixture f;
+    f.tasks.addTask("Comprar pao");
+    f.key(InputType::RIGHT);  // Tarefas, cursor no filtro
+    f.type("edit\n");
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Nenhum item no cursor.", footer(f).c_str());
+    f.key(InputType::DOWN);
+    TEST_ASSERT_EQUAL(ScreenManager::TYPING, f.type("edit\n"));
+    TEST_ASSERT_EQUAL_STRING("edit Comprar pao", f.sm.line().c_str());
+    f.sm.handle(InputEvent(InputType::CHAR, '\b'));
+    f.sm.handle(InputEvent(InputType::CHAR, '\b'));
+    TEST_ASSERT_EQUAL(ScreenManager::DATA, f.type("ão\n"));
+    TEST_ASSERT_EQUAL_STRING("Comprar pão", f.tasks.getTasks()[0].title.c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #1 editada.", footer(f).c_str());
+}
+
+void test_edit_do_cursor_evento_e_nota() {
+    Fixture f;
+    f.events.addEvent("Ana", SimpleDate(2000, 5, 3), true);
+    f.events.addEvent("Prova", SimpleDate(2026, 12, 20));
+    f.notes.addNote("Ideias", "abc");
+    f.key(InputType::RIGHT);
+    f.key(InputType::RIGHT);  // Eventos: Prova (12 dias) vem antes de Ana (maio)
+    f.key(InputType::DOWN);
+    f.type("edit\n");
+    TEST_ASSERT_EQUAL_STRING("edit Prova | 2026-12-20", f.sm.line().c_str());
+    f.key(InputType::BACK);
+    f.key(InputType::DOWN);
+    f.type("edit\n");
+    TEST_ASSERT_EQUAL_STRING("edit Ana | 05-03", f.sm.line().c_str());
+    f.key(InputType::BACK);
+    f.type("edit | 2026-12-09\n");  // aniversário só aceita MM-DD
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Aniversario usa MM-DD.", footer(f).c_str());
+    f.type("abrir 1\n");  // nota aberta
+    f.type("edit\n");
+    TEST_ASSERT_EQUAL_STRING("edit Ideias | abc", f.sm.line().c_str());
+    f.key(InputType::BACK);
+    f.type("edit Ideias | abc def\n");
+    TEST_ASSERT_EQUAL_STRING("abc def", f.notes.getNote(1)->content.c_str());
+    f.type("page 1\n");  // Início: não tem item para editar
+    f.type("edit x\n");
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Nenhum item no cursor.", footer(f).c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_cabecalho_duas_linhas);
@@ -462,6 +558,11 @@ int main() {
     RUN_TEST(test_digitar_muda_so_o_rodape);
     RUN_TEST(test_politica_de_atualizacao);
     RUN_TEST(test_faixas_de_linhas);
+    RUN_TEST(test_edit_task_por_id);
+    RUN_TEST(test_edit_note_por_id);
+    RUN_TEST(test_edit_event_por_id);
+    RUN_TEST(test_edit_do_cursor_tarefa);
+    RUN_TEST(test_edit_do_cursor_evento_e_nota);
     RUN_TEST(test_comandos_de_dados_e_confirmacao);
     RUN_TEST(test_comandos_de_navegacao);
     RUN_TEST(test_inicio_resume_as_secoes);

@@ -25,6 +25,19 @@ public:
         return createdId;
     }
 
+    // Troca título e data; o tipo (evento ou aniversário) fica como está
+    bool updateEvent(uint32_t id, const std::string &title, SimpleDate date) {
+        for (auto &e : events) {
+            if (e.id == id) {
+                e.title = title;
+                e.targetDate = date;
+                saveToFile();
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool deleteEvent(uint32_t id) {
         for (auto it = events.begin(); it != events.end(); ++it) {
             if (it->id == id) {

@@ -4,7 +4,7 @@
 #include <vector>
 
 // Conteúdo da ajuda, usado na tela de ajuda (ScreenManager) e no Serial (CommandProcessor).
-// Spec: docs/specs/01-telas-e-entrada.md, item 8.
+// Spec: docs/specs/01-telas-e-entrada.md, item 8, e docs/specs/03-edicao-de-itens.md.
 namespace Help {
 
 struct Entry {
@@ -33,19 +33,27 @@ inline const std::vector<Section> &sections() {
     Section tasks = {"Tarefas", {
         {"add-task <título>", "nova tarefa; use @contexto no título"},
         {"toggle-task <id>", "marca ou desmarca"},
+        {"edit-task <id> <título>", "troca o título"},
         {"del-task <id>", "apaga a tarefa"},
         {"contexto <@tag|todos>", "filtra a lista por contexto"},
     }};
     Section events = {"Eventos e aniversários", {
         {"add-event <título> | AAAA-MM-DD", "novo evento"},
         {"add-bday <nome> | MM-DD", "aniversário, repete todo ano"},
+        {"edit-event <id> <título> | <data>", "troca título e/ou data (vazio mantém)"},
         {"del-event <id>", "apaga o evento"},
         {"filtro todos|eventos|aniversarios", "filtra a lista"},
     }};
     Section notes = {"Notas", {
         {"add-note <título> | <texto>", "nova nota"},
+        {"edit-note <id> <título> | <texto>", "troca título e texto; sem | só o título"},
         {"abrir <id>", "abre a nota"},
         {"del-note <id>", "apaga a nota"},
+    }};
+    Section edit = {"Editar o item do cursor", {
+        {"edit", "põe o texto atual na linha para corrigir"},
+        {"edit <título>", "troca o título"},
+        {"edit <título> | <texto ou data>", "nota: texto; evento: data"},
     }};
     Section nav = {"Navegação", {
         {"page <1-4>", "Início, Tarefas, Eventos, Notas"},
@@ -64,6 +72,7 @@ inline const std::vector<Section> &sections() {
     s.push_back(tasks);
     s.push_back(events);
     s.push_back(notes);
+    s.push_back(edit);
     s.push_back(nav);
     s.push_back(sys);
     return s;

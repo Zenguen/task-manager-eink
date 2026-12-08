@@ -13,6 +13,32 @@
 void setUp() {}
 void tearDown() {}
 
+// ---------- Edição (spec 03) ----------
+void test_editar_nos_gerenciadores() {
+    MemoryStorage fs;
+    {
+        TaskManager t(fs);
+        uint32_t id = t.addTask("velho");
+        t.toggleTask(id);
+        TEST_ASSERT_TRUE(t.renameTask(id, "novo"));
+        TEST_ASSERT_FALSE(t.renameTask(99, "x"));
+        EventManager e(fs);
+        uint32_t b = e.addEvent("Ana", SimpleDate(2000, 5, 3), true);
+        TEST_ASSERT_TRUE(e.updateEvent(b, "Ana Maria", SimpleDate(2000, 6, 4)));
+        TEST_ASSERT_FALSE(e.updateEvent(99, "x", SimpleDate(2000, 1, 1)));
+    }
+    TaskManager t(fs);
+    t.loadFromFile();
+    TEST_ASSERT_EQUAL_STRING("novo", t.getTasks()[0].title.c_str());
+    TEST_ASSERT_TRUE(t.getTasks()[0].completed);
+    EventManager e(fs);
+    e.loadFromFile();
+    TEST_ASSERT_EQUAL_STRING("Ana Maria", e.getEvents()[0].title.c_str());
+    TEST_ASSERT_TRUE(e.getEvents()[0].annual);
+    TEST_ASSERT_EQUAL(6, e.getEvents()[0].targetDate.month);
+    TEST_ASSERT_EQUAL(4, e.getEvents()[0].targetDate.day);
+}
+
 // ---------- Calendário ----------
 void test_bissextos() {
     TEST_ASSERT_TRUE(SimpleDate::isLeap(2024));
@@ -198,6 +224,7 @@ void test_entrada_sequencia_desconhecida_ignorada() {
 
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_editar_nos_gerenciadores);
     RUN_TEST(test_bissextos);
     RUN_TEST(test_datas_validas);
     RUN_TEST(test_dias_exatos);

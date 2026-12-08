@@ -34,6 +34,18 @@ public:
         return false;
     }
 
+    // Troca o título; marcação e prioridade ficam como estão
+    bool renameTask(uint32_t id, const std::string &title) {
+        for (auto &task : tasks) {
+            if (task.id == id) {
+                task.title = title;
+                saveToFile();
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool deleteTask(uint32_t id) {
         for (auto it = tasks.begin(); it != tasks.end(); ++it) {
             if (it->id == id) {

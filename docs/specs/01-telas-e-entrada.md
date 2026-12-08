@@ -115,18 +115,22 @@ O `Renderer` guarda a última `Screen` desenhada. A cada redesenho:
 2. Decide entre completa e parcial (`RefreshPolicy`, C++ puro, testado no PC):
    - **Completa** se: é o primeiro desenho; mudou o estado; mais de 8 linhas mudaram; ou já houve 20 parciais desde a última completa (limpa os fantasmas).
    - **Parcial** nos outros casos.
-3. Parcial: as linhas que mudaram são agrupadas em faixas contínuas. Para cada faixa:
-   - desenha só essas linhas no buffer retrato;
+3. Parcial: as linhas que mudaram viram **uma faixa só**, da primeira à última linha mudada (`rowSpan`). Nessa faixa:
+   - desenha só essas linhas no buffer retrato (as do meio que não mudaram são redesenhadas iguais);
    - gira a faixa para o buffer físico;
-   - copia o retângulo para um buffer pequeno e chama `epd_clear_area(área)` + `epd_draw_grayscale_image(área, buffer)`.
+   - copia o retângulo para um buffer e chama `epd_clear_area_cycles(área, PARTIAL_CLEAR_CYCLES, 50)` + `epd_draw_grayscale_image(área, buffer)`.
    - Em retrato, uma faixa horizontal de altura `h` vira, na tela física, uma faixa vertical de largura `h` e altura 540. Com `PORTRAIT_ROTATION` = 90 ou 270 muda só de que lado ela fica.
+   - **Por que uma faixa só (medido na placa, `saida.txt`, 2026-12-08):** a tela é varrida linha física por linha física, e toda faixa retrato ocupa as 540 linhas físicas. Por isso o tempo não depende da altura da faixa: 1 linha leva ~1,80 s, 6 linhas ~1,85 s, e a completa ~1,93 s. Já 2 faixas levaram 3,6 s. Juntar tudo numa faixa só sempre custa o tempo de uma.
+   - **Limpeza mais curta na parcial:** a limpeza da biblioteca (`epd_clear_area`) faz 4 ciclos e é a maior parte do tempo. A parcial usa `PARTIAL_CLEAR_CYCLES` = 2 (macro, dá para trocar no `platformio.ini`). Se aparecerem fantasmas, volte para 4. A completa continua com 4.
 4. Redesenho com atraso, para juntar mudanças:
    - navegação (`UP`, `DOWN`, ...): na hora;
    - digitação no rodapé: 300 ms depois da última tecla;
    - mudança de dados por comando: 1 s depois (como hoje).
 5. Relógio: uma atualização parcial da linha 1 do cabeçalho quando o minuto muda. Virada do dia: completa.
 
-Memória: o buffer da faixa parcial tem 480 × 540 px / 2 = ~130 KB (faixa de até 480 px; acima disso vira completa), alocado na PSRAM uma vez, além dos dois buffers de ~260 KB que já existem.
+Memória: o buffer da faixa parcial tem 960 × 540 px / 2 = ~260 KB (cabe qualquer faixa), alocado na PSRAM uma vez, além dos dois buffers de ~260 KB que já existem.
+
+A vantagem da parcial na S3 em retrato é não piscar a tela inteira, e não a velocidade.
 
 ## 5. Comandos novos
 

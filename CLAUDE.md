@@ -20,7 +20,7 @@ Assistente pessoal (tarefas, notas e eventos/aniversários) num e-paper **LilyGo
 
    São dois buffers de ~260 KB **na PSRAM** (`ps_calloc`). O sentido da rotação é escolhido por `PORTRAIT_ROTATION` (90 ou 270) e ainda não foi validado na placa.
 4. **O toolchain usa C++11** (xtensa gcc 8.4, padrão gnu++11). Ficam de fora: `auto` em parâmetro de lambda, *structured bindings*, `std::make_unique` e outros recursos de C++14/17.
-5. **Atualização parcial por linha:** o `Renderer` (`Ui.h`) compara a `Screen` nova com a anterior e redesenha só as linhas que mudaram (`epd_clear_area` + `epd_draw_grayscale_image` numa faixa). A completa (`epd_clear()` + tela inteira, 1 a 2 s piscando) acontece ao trocar de estado, com mais de 8 linhas mudadas, a cada 20 parciais e no `refresh`. As linhas têm coordenadas pares (`Screen::rowTop`), porque a área física precisa de largura par. Tempos de cada atualização saem no Serial como `[EPD] ...`.
+5. **Atualização parcial por linha:** o `Renderer` (`Ui.h`) compara a `Screen` nova com a anterior e redesenha só da primeira à última linha que mudou, **numa faixa só** (`epd_clear_area_cycles` com `PARTIAL_CLEAR_CYCLES`=2 + `epd_draw_grayscale_image`). Em retrato toda faixa cobre as 540 linhas físicas, então o tempo não depende da altura (medido: ~1,8 s por faixa com 4 ciclos; a completa ~1,9 s). A vantagem da parcial é não piscar, não a velocidade. A completa (`epd_clear()` + tela inteira, piscando) acontece ao trocar de estado, com mais de 8 linhas mudadas, a cada 20 parciais e no `refresh`. As linhas têm coordenadas pares (`Screen::rowTop`), porque a área física precisa de largura par. Tempos de cada atualização saem no Serial como `[EPD] ...`.
 6. **Fontes:** só a `FiraSans` (advance_y 50) e a `Roboto` grande têm acentos (Latin-1, texto em UTF-8). `Roboto12/18/32` são só ASCII. A UI usa FiraSans em tudo, então existe um único tamanho de fonte.
 7. **Datas:** `SimpleDate` usa o calendário real (`toTotalDays()` = dias desde 1970-01-01). Aniversários (`annual=true`) são guardados com ano 2000 e só usam mês e dia; 29/02 cai em 28/02 nos anos não bissextos (`EventManager::nextOccurrence`).
 8. **Sem rede.** O RTC é acertado com `__DATE__`/`__TIME__` da compilação se o ano lido for menor que 2025. Também dá para acertar a data com `set-now`.
@@ -49,7 +49,7 @@ Os headers são *header-only* e só são incluídos por `main.cpp`. As fontes da
 |---|---|
 | `src/main.cpp` | Liga as partes: setup, botão (Button2), entrada do Serial, atrasos de redesenho, relógio (1 s) e bateria (5 min) |
 | `include/ScreenManager.h` | Máquina de estados (Início, Tarefas, Eventos, Notas, Ler nota, Ajuda), cursores, filtros, linha de comando. Monta a `Screen`. C++ puro |
-| `include/Screen.h` | `Screen` (18 linhas de texto), `diffRows`, `RefreshPolicy`, `rowBands`. C++ puro |
+| `include/Screen.h` | `Screen` (18 linhas de texto), `diffRows`, `RefreshPolicy`, `rowSpan`. C++ puro |
 | `include/TextLayout.h` | `TextMeasurer`, corte com "..." e quebra de linha respeitando UTF-8. C++ puro |
 | `include/HelpText.h` | Conteúdo da ajuda (tela e Serial) num lugar só. Comando novo? Acrescente aqui |
 | `include/CommandProcessor.h` | Comandos de dados (add/del/toggle/set-now/clear). Resposta vai para o rodapé e para o Serial. C++ puro |

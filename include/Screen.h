@@ -99,11 +99,9 @@ private:
 };
 
 // Agrupa linhas em faixas contínuas na tela: [primeira, última]
-inline std::vector<std::pair<int, int> > rowBands(const std::vector<int> &rows) {
-    std::vector<std::pair<int, int> > bands;
-    for (size_t i = 0; i < rows.size(); i++) {
-        if (!bands.empty() && bands.back().second + 1 == rows[i]) bands.back().second = rows[i];
-        else bands.push_back(std::make_pair(rows[i], rows[i]));
-    }
-    return bands;
+// Primeira e última linha da lista (ordenada, não vazia). A parcial redesenha esse intervalo
+// numa faixa só: em retrato toda faixa cobre as 540 linhas físicas, então o tempo não depende
+// da altura e duas faixas custam o dobro de uma (medido na placa).
+inline std::pair<int, int> rowSpan(const std::vector<int> &rows) {
+    return std::make_pair(rows.front(), rows.back());
 }

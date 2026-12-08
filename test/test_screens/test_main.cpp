@@ -291,11 +291,9 @@ void test_politica_de_atualizacao() {
 void test_faixas_de_linhas() {
     std::vector<int> rows;
     rows.push_back(3); rows.push_back(4); rows.push_back(7); rows.push_back(17);
-    std::vector<std::pair<int, int> > b = rowBands(rows);
-    TEST_ASSERT_EQUAL(3, b.size());
-    TEST_ASSERT_EQUAL(3, b[0].first); TEST_ASSERT_EQUAL(4, b[0].second);
-    TEST_ASSERT_EQUAL(7, b[1].first);
-    TEST_ASSERT_EQUAL(17, b[2].first);
+    std::pair<int, int> b = rowSpan(rows);
+    TEST_ASSERT_EQUAL(3, b.first);
+    TEST_ASSERT_EQUAL(17, b.second);
     TEST_ASSERT_EQUAL(0, Screen::rowTop(0));
     TEST_ASSERT_EQUAL(110, Screen::rowTop(Screen::CONTENT_FIRST));
     TEST_ASSERT_EQUAL(810, Screen::rowTop(Screen::FOOTER - 1));

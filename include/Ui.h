@@ -16,6 +16,12 @@
 #define PORTRAIT_ROTATION 90
 #endif
 
+// Ciclos de limpeza na atualização parcial (a completa usa os 4 da biblioteca). Menos ciclos =
+// mais rápido, mas pode deixar fantasmas. Se aparecerem, troque por 4.
+#ifndef PARTIAL_CLEAR_CYCLES
+#define PARTIAL_CLEAR_CYCLES 2
+#endif
+
 // Largura do texto na fonte FiraSans (a única com acentos)
 class FontMeasurer : public TextMeasurer {
 public:
@@ -32,20 +38,19 @@ public:
 // A biblioteca da LilyGo só desenha em paisagem (960 x 540). Por isso a tela retrato é desenhada
 // em faixas de até 540 px de altura num buffer auxiliar (as funções da biblioteca recortam o que
 // sai da área) e cada faixa é girada 90° para o framebuffer real.
-// Na atualização parcial, uma faixa horizontal em retrato vira uma faixa vertical na tela física:
-// ela é copiada para um buffer pequeno e enviada com epd_clear_area + epd_draw_grayscale_image.
+// Na atualização parcial, uma faixa horizontal em retrato vira uma faixa vertical na tela física,
+// com as 540 linhas físicas: o tempo não depende da altura, então tudo vai numa faixa só.
 // Spec: docs/specs/01-telas-e-entrada.md
 class Renderer {
 public:
     static const int W = EPD_HEIGHT;  // 540: largura lógica (retrato)
     static const int H = EPD_WIDTH;   // 960: altura lógica (retrato)
-    static const int MAX_BAND_H = 480;  // faixa parcial mais alta; acima disso, atualização completa
 
     bool begin() {
         const size_t size = EPD_WIDTH * EPD_HEIGHT / 2;
         fb = (uint8_t *)ps_calloc(1, size);
         strip = (uint8_t *)ps_calloc(1, size);
-        part = (uint8_t *)ps_calloc(1, EPD_HEIGHT * MAX_BAND_H / 2);  // ~130 KB
+        part = (uint8_t *)ps_calloc(1, size);  // faixa parcial, de qualquer altura
         if (!fb || !strip || !part) return false;
         memset(fb, 0xFF, size);
         epd_init();
@@ -57,17 +62,13 @@ public:
     void draw(const Screen &s, const RefreshPolicy::Decision &d) {
         if (d.full) { drawFull(s); return; }
         if (d.rows.empty()) return;
-        std::vector<std::pair<int, int> > bands = rowBands(d.rows);
-        for (size_t i = 0; i < bands.size(); i++) {
-            int y0 = Screen::rowTop(bands[i].first), y1 = Screen::rowTop(bands[i].second) + Screen::ROW_H;
-            if (y1 - y0 > MAX_BAND_H) { drawFull(s); return; }
-        }
+        std::pair<int, int> span = rowSpan(d.rows);
         uint32_t t0 = millis();
         epd_poweron();
-        for (size_t i = 0; i < bands.size(); i++) drawBand(s, bands[i].first, bands[i].second);
+        drawBand(s, span.first, span.second);
         epd_poweroff();
-        Serial.printf("[EPD] Parcial: %u linha(s) em %u faixa(s), %lu ms\n", (unsigned)d.rows.size(),
-                      (unsigned)bands.size(), (unsigned long)(millis() - t0));
+        Serial.printf("[EPD] Parcial: %u linha(s) mudada(s), linhas %d a %d, %lu ms\n", (unsigned)d.rows.size(),
+                      span.first, span.second, (unsigned long)(millis() - t0));
     }
 
 private:
@@ -97,29 +98,33 @@ private:
         Serial.printf("[EPD] Completa: %lu ms\n", (unsigned long)(millis() - t0));
     }
 
-    // ---------- Parcial: linhas first..last (contínuas) ----------
+    // ---------- Parcial: linhas first..last numa faixa só ----------
     void drawBand(const Screen &s, int first, int last) {
-        oy = Screen::rowTop(first);
-        bandH = Screen::rowTop(last) + Screen::ROW_H - oy;
-        memset(strip, 0xFF, bandH * EPD_WIDTH / 2);
-        for (int i = first; i <= last; i++) drawRow(s, i);
-        drawDecorations();  // réguas que caem dentro da faixa (entre o cabeçalho e o conteúdo, por exemplo)
-        rotateStripInto(oy, bandH);
+        const int32_t y0 = Screen::rowTop(first), y1 = Screen::rowTop(last) + Screen::ROW_H;
+        // O buffer strip tem no máximo 540 linhas retrato: faixas mais altas são desenhadas em partes
+        for (oy = y0; oy < y1; oy += EPD_HEIGHT) {
+            bandH = std::min<int32_t>(EPD_HEIGHT, y1 - oy);
+            memset(strip, 0xFF, EPD_WIDTH * EPD_HEIGHT / 2);
+            for (int i = first; i <= last; i++) drawRow(s, i);
+            drawDecorations();  // réguas que caem dentro da faixa (entre o cabeçalho e o conteúdo, por exemplo)
+            rotateStripInto(oy, bandH);
+        }
 
-        // A faixa [oy, oy+bandH) em retrato é a coluna [x, x+bandH) da tela física, com 540 de altura
+        // A faixa [y0, y1) em retrato é a coluna [x, x+h) da tela física, com 540 de altura
+        const int32_t h = y1 - y0;
 #if PORTRAIT_ROTATION == 270
-        int32_t x = EPD_WIDTH - (oy + bandH);
+        int32_t x = EPD_WIDTH - y1;
 #else
-        int32_t x = oy;
+        int32_t x = y0;
 #endif
-        const int rowBytes = bandH / 2;  // x e bandH são pares (Screen::rowTop)
+        const int rowBytes = h / 2;  // x e h são pares (Screen::rowTop)
         for (int r = 0; r < EPD_HEIGHT; r++) memcpy(part + r * rowBytes, fb + r * (EPD_WIDTH / 2) + x / 2, rowBytes);
         Rect_t area;
         area.x = x;
         area.y = 0;
-        area.width = bandH;
+        area.width = h;
         area.height = EPD_HEIGHT;
-        epd_clear_area(area);
+        epd_clear_area_cycles(area, PARTIAL_CLEAR_CYCLES, 50);
         epd_draw_grayscale_image(area, part);
     }
 

@@ -101,6 +101,27 @@ private:
         return sscanf(s.c_str(), "%d-%d", &m, &d) == 2 && SimpleDate(2000, m, d).isValid();
     }
 
+    // "<id> resto" -> (id, resto)
+    static bool splitId(const std::string &s, uint32_t &id, std::string &rest) {
+        size_t sp = s.find(' ');
+        if (!parseId(s.substr(0, sp), id)) return false;
+        rest = sp == std::string::npos ? "" : trim(s.substr(sp + 1));
+        return true;
+    }
+
+    // "esquerda | direita" sem exigir a esquerda; hasPipe diz se havia "|"
+    static void splitEdit(const std::string &s, std::string &left, std::string &right, bool &hasPipe) {
+        size_t p = s.find('|');
+        hasPipe = p != std::string::npos;
+        left = trim(s.substr(0, p));
+        right = hasPipe ? trim(s.substr(p + 1)) : "";
+    }
+
+    const Event *findEvent(uint32_t id) const {
+        for (const auto &e : events.getEvents()) if (e.id == id) return &e;
+        return nullptr;
+    }
+
     void printAll() {
         SimpleDate t = today();
         char buf[160];
@@ -172,11 +193,29 @@ private:
             return ok("Tarefa #%u apagada.", id);
         }
 
+        if (startsWith(cmd, "edit-task", arg)) {
+            if (!splitId(arg, id, a) || a.empty()) return err("Use: edit-task <id> <titulo>");
+            if (!tasks.renameTask(id, a)) return err("Tarefa nao encontrada.");
+            return ok("Tarefa #%u editada.", id);
+        }
+
         // Notas
         if (startsWith(cmd, "add-note", arg)) {
             if (arg.empty()) return err("Use: add-note <titulo> | <texto>");
             if (!splitPipe(arg, a, b)) { a = arg; b = ""; }
             return ok("Nota #%u criada.", notes.addNote(a, b));
+        }
+        if (startsWith(cmd, "edit-note", arg)) {
+            bool pipe;
+            std::string rest;
+            if (!splitId(arg, id, rest) || rest.empty()) return err("Use: edit-note <id> <titulo> | <texto>");
+            const Note *n = notes.getNote(id);
+            if (!n) return err("Nota nao encontrada.");
+            splitEdit(rest, a, b, pipe);
+            std::string title = a.empty() ? n->title : a;
+            std::string content = pipe ? b : n->content;  // com "|", texto vazio apaga o texto
+            notes.updateNote(id, title, content);
+            return ok("Nota #%u editada.", id);
         }
         if (startsWith(cmd, "del-note", arg)) {
             if (!parseId(arg, id)) return err("Use: del-note <id>");
@@ -194,6 +233,29 @@ private:
             int m, d;
             if (!splitPipe(arg, a, b) || !parseMonthDay(b, m, d)) return err("Use: add-bday <titulo> | MM-DD");
             return ok("Aniversario #%u criado.", events.addEvent(a, SimpleDate(2000, m, d), true));
+        }
+        if (startsWith(cmd, "edit-event", arg)) {
+            bool pipe;
+            std::string rest;
+            const char *use = "Use: edit-event <id> <titulo> | <data>";
+            if (!splitId(arg, id, rest) || rest.empty()) return err(use);
+            const Event *e = findEvent(id);
+            if (!e) return err("Evento nao encontrado.");
+            splitEdit(rest, a, b, pipe);
+            if (a.empty() && b.empty()) return err("Nada para mudar.");
+            SimpleDate date = e->targetDate;
+            if (!b.empty()) {
+                int m, d;
+                if (e->annual) {
+                    if (!parseMonthDay(b, m, d)) return err("Aniversario usa MM-DD.");
+                    date = SimpleDate(2000, m, d);
+                } else if (!parseFullDate(b, date)) {
+                    return err("Use: edit-event <id> <titulo> | AAAA-MM-DD");
+                }
+            }
+            bool annual = e->annual;
+            events.updateEvent(id, a.empty() ? e->title : a, date);
+            return ok(annual ? "Aniversario #%u editado." : "Evento #%u editado.", id);
         }
         if (startsWith(cmd, "del-event", arg)) {
             if (!parseId(arg, id)) return err("Use: del-event <id>");

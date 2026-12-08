@@ -20,7 +20,7 @@ Assistente pessoal (tarefas, notas e eventos/aniversários) num e-paper **LilyGo
 
    São dois buffers de ~260 KB **na PSRAM** (`ps_calloc`). O sentido da rotação é escolhido por `PORTRAIT_ROTATION` (90 ou 270) e ainda não foi validado na placa.
 4. **O toolchain usa C++11** (xtensa gcc 8.4, padrão gnu++11). Ficam de fora: `auto` em parâmetro de lambda, *structured bindings*, `std::make_unique` e outros recursos de C++14/17.
-5. **Atualização parcial por linha:** o `Renderer` (`Ui.h`) compara a `Screen` nova com a anterior e redesenha só as linhas que mudaram (`epd_clear_area` + `epd_draw_grayscale_image` numa faixa). A completa (`epd_clear()` + tela inteira, 1 a 2 s piscando) acontece ao trocar de estado, com mais de 8 linhas mudadas, a cada 20 parciais e no `refresh`. As linhas têm coordenadas pares (`Screen::rowTop`), porque a área física precisa de largura par. Tempos de cada atualização saem no Serial como `[EPD] ...`.
+5. **Atualização parcial por linha:** o `Renderer` (`Ui.h`) compara a `Screen` nova com a anterior e redesenha só da primeira à última linha que mudou, **numa faixa só** (`epd_clear_area_cycles` com `PARTIAL_CLEAR_CYCLES`=2 + `epd_draw_grayscale_image`). Em retrato toda faixa cobre as 540 linhas físicas, então o tempo não depende da altura (medido: ~1,8 s por faixa com 4 ciclos; a completa ~1,9 s). A vantagem da parcial é não piscar, não a velocidade. A completa (`epd_clear()` + tela inteira, piscando) acontece ao trocar de estado, com mais de 8 linhas mudadas, a cada 20 parciais e no `refresh`. As linhas têm coordenadas pares (`Screen::rowTop`), porque a área física precisa de largura par. Tempos de cada atualização saem no Serial como `[EPD] ...`.
 6. **Fontes:** só a `FiraSans` (advance_y 50) e a `Roboto` grande têm acentos (Latin-1, texto em UTF-8). `Roboto12/18/32` são só ASCII. A UI usa FiraSans em tudo, então existe um único tamanho de fonte.
 7. **Datas:** `SimpleDate` usa o calendário real (`toTotalDays()` = dias desde 1970-01-01). Aniversários (`annual=true`) são guardados com ano 2000 e só usam mês e dia; 29/02 cai em 28/02 nos anos não bissextos (`EventManager::nextOccurrence`).
 8. **Sem rede.** O RTC é acertado com `__DATE__`/`__TIME__` da compilação se o ano lido for menor que 2025. Também dá para acertar a data com `set-now`.
@@ -37,6 +37,7 @@ pio run -e desktop           # compila o simulador desktop (desktop/simulador.cp
 pio test -e desktop          # testes da lógica no PC (test/test_core)
 python tools/controle_pc.py  # modo híbrido: o PC faz o papel do teclado e da roda (feche o monitor antes)
 python tools/controle_pc.py --log saida.txt   # idem, gravando a saída da placa ([EPD], [BAT]) num arquivo
+python tools/gerar_pdf_comandos.py include/HelpText.h comandos.pdf   # PDF de consulta com os comandos (reportlab)
 ```
 
 Se a gravação não conectar: segure STR_IO0, aperte e solte RST, solte STR_IO0 e grave de novo. Depois aperte RST.
@@ -49,7 +50,7 @@ Os headers são *header-only* e só são incluídos por `main.cpp`. As fontes da
 |---|---|
 | `src/main.cpp` | Liga as partes: setup, botão (Button2), entrada do Serial, atrasos de redesenho, relógio (1 s) e bateria (5 min) |
 | `include/ScreenManager.h` | Máquina de estados (Início, Tarefas, Eventos, Notas, Ler nota, Ajuda), cursores, filtros, linha de comando. Monta a `Screen`. C++ puro |
-| `include/Screen.h` | `Screen` (18 linhas de texto), `diffRows`, `RefreshPolicy`, `rowBands`. C++ puro |
+| `include/Screen.h` | `Screen` (18 linhas de texto), `diffRows`, `RefreshPolicy`, `rowSpan`. C++ puro |
 | `include/TextLayout.h` | `TextMeasurer`, corte com "..." e quebra de linha respeitando UTF-8. C++ puro |
 | `include/HelpText.h` | Conteúdo da ajuda (tela e Serial) num lugar só. Comando novo? Acrescente aqui |
 | `include/CommandProcessor.h` | Comandos de dados (add/del/toggle/set-now/clear). Resposta vai para o rodapé e para o Serial. C++ puro |
@@ -67,6 +68,7 @@ Os headers são *header-only* e só são incluídos por `main.cpp`. As fontes da
 | `test/test_core/` | Testes Unity (calendário, eventos, gerenciadores, parser de entrada) |
 | `test/test_screens/` | Testes Unity das telas, da atualização parcial e dos comandos |
 | `tools/controle_pc.py` | Modo híbrido: manda setas, Enter, Esc e texto do PC para a placa |
+| `tools/gerar_pdf_comandos.py` | Gera o PDF de consulta a partir de `HelpText.h`. Comando novo? Gere de novo |
 | `docs/specs/` | Specs (SDD). Escreva/atualize antes do código |
 | `boards/T5-ePaper-S3.json` | Definição da placa, copiada da biblioteca |
 
@@ -80,7 +82,7 @@ Arquivos `/tasks.json`, `/notes.json` e `/events.json`, cada um com um array JSO
 
 ## Comportamento atual (base para as specs)
 
-Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`.
+Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda).
 
 Resumo da entrada:
 
@@ -103,6 +105,9 @@ add-task <titulo>        toggle-task <id>        del-task <id>
 add-note <titulo> | <texto>                      del-note <id>
 add-event <titulo> | AAAA-MM-DD                  del-event <id>
 add-bday <titulo> | MM-DD                        (repete todo ano)
+edit-task <id> <titulo>                          edit-note <id> <titulo> | <texto>
+edit-event <id> <titulo> | <data>                (vazio mantém; data no formato do tipo)
+edit [texto]                                     item do cursor; sem texto, põe o atual na linha
 set-now AAAA-MM-DD                               (troca só a data do RTC)
 clear-tasks | clear-notes | clear-events | clear-all   -> pede "sim" no comando seguinte
 next | prev | ok | voltar | page [1-4] | abrir <id> | refresh
@@ -115,6 +120,5 @@ Contexto de tarefa = palavra do título começando com `@`. As respostas começa
 
 - Validar na placa: o botão no GPIO21 e o sentido de `PORTRAIT_ROTATION`.
 - Teclado BlackBerry e roda (spec 02): gerar `InputEvent` e passar para `ScreenManager::handle`.
-- Validar na placa: tempos da atualização parcial, fantasmas, leitura da bateria.
-- Editar itens (hoje só existe criar e apagar; `NoteManager::updateNote` existe mas não tem comando).
+- Validar na placa: fantasmas com `PARTIAL_CLEAR_CYCLES`=2 e o novo tempo da parcial; leitura da bateria (o log mostrou 4,25 V).
 - Prioridade de tarefas na UI.

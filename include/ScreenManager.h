@@ -359,6 +359,7 @@ private:
                 footerMsg = "Esc fecha a ajuda.";
                 return NAV;
             }
+            if (CommandProcessor::startsWith(cmd, "edit", arg)) return editCurrent(arg);
             if (CommandProcessor::startsWith(cmd, "page", arg)) {
                 static const State order[] = {HOME, TASKS, EVENTS, NOTES};
                 if (arg.empty()) return side(+1);
@@ -389,10 +390,57 @@ private:
                 return NAV;
             }
         }
+        return runData(cmd);
+    }
+
+    Change runData(const std::string &cmd) {
         CommandProcessor::Result r = commands.execute(cmd);
         footerMsg = r.response;
         if (r.dataChanged) { resyncAll(); return DATA; }
         return NAV;
+    }
+
+    // ---------- Edição do item do cursor (spec 03) ----------
+    // Item sob o cursor em Tarefas/Eventos/Notas, ou a nota aberta
+    bool editTarget(Item &out) const {
+        if (current == READ_NOTE) {
+            if (!notes.getNote(openNote)) return false;
+            out = Item(ITEM_NOTE, openNote);
+            return true;
+        }
+        if (current != TASKS && current != EVENTS && current != NOTES) return false;
+        std::vector<Item> l = items(current);
+        if (l.empty()) return false;
+        out = l[sel[current]];
+        return out.kind == ITEM_TASK || out.kind == ITEM_EVENT || out.kind == ITEM_NOTE;
+    }
+
+    // Texto atual do item, no formato que "edit <texto>" aceita
+    std::string editText(const Item &it) const {
+        if (it.kind == ITEM_TASK) return findTask(it.id)->title;
+        if (it.kind == ITEM_NOTE) {
+            const Note *n = notes.getNote(it.id);
+            return n->title + " | " + n->content;
+        }
+        const Event *e = findEvent(it.id);
+        char buf[16];
+        if (e->annual) snprintf(buf, sizeof(buf), "%02d-%02d", e->targetDate.month, e->targetDate.day);
+        else snprintf(buf, sizeof(buf), "%04d-%02d-%02d", e->targetDate.year, e->targetDate.month, e->targetDate.day);
+        return e->title + " | " + buf;
+    }
+
+    Change editCurrent(const std::string &arg) {
+        Item it;
+        if (!editTarget(it)) return fail("Nenhum item no cursor.");
+        if (arg.empty()) {  // "edit" sozinho: pré-preenche a linha para corrigir
+            lineBuf = "edit " + editText(it);
+            footerMsg.clear();
+            return TYPING;
+        }
+        const char *cmd = it.kind == ITEM_TASK ? "edit-task" : it.kind == ITEM_NOTE ? "edit-note" : "edit-event";
+        char buf[32];
+        snprintf(buf, sizeof(buf), "%s %u ", cmd, (unsigned)it.id);
+        return runData(buf + arg);
     }
 
     Change fail(const char *msg) {

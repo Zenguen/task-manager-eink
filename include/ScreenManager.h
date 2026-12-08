@@ -109,7 +109,6 @@ private:
         uint32_t id;
         Item(ItemKind k = ITEM_NONE, uint32_t i = 0) : kind(k), id(i) {}
         bool operator==(const Item &o) const { return kind == o.kind && id == o.id; }
-        int height() const { return kind == ITEM_EVENT ? 2 : 1; }  // evento ocupa 2 linhas
     };
 
     TaskManager &tasks;
@@ -209,7 +208,7 @@ private:
         if (sel[st] < top[st]) top[st] = sel[st];
         for (;;) {
             int used = 0;
-            for (int i = top[st]; i <= sel[st] && i < (int)l.size(); i++) used += l[i].height();
+            for (int i = top[st]; i <= sel[st] && i < (int)l.size(); i++) used += itemHeight(l[i]);
             if (used <= Screen::CONTENT_ROWS || top[st] >= sel[st]) break;
             top[st]++;
         }
@@ -513,7 +512,7 @@ private:
         int r = 0;
         for (int i = top[current]; i < (int)l.size(); i++) {
             const Item &it = l[i];
-            if (r + it.height() > Screen::CONTENT_ROWS) break;
+            if (r + itemHeight(it) > Screen::CONTENT_ROWS) break;
             bool isSel = (i == sel[current]);
             char buf[24];
             switch (it.kind) {
@@ -529,8 +528,9 @@ private:
             case ITEM_TASK: {
                 const Task *t = findTask(it.id);
                 if (!t) break;
-                snprintf(buf, sizeof(buf), "#%u %s ", (unsigned)t->id, t->completed ? "[x]" : "[  ]");
-                s.content(r++) = contentRow(buf + t->title, "", isSel);
+                std::vector<std::string> lines = taskLines(*t);
+                s.content(r++) = Row(lines[0], "", isSel);
+                if (lines.size() > 1) s.content(r++) = Row(lines[1]);
                 break;
             }
             case ITEM_EVENT: {
@@ -601,6 +601,34 @@ private:
         Row &f = s.rows[Screen::FOOTER];
         if (!lineBuf.empty()) f = Row(TextLayout::fitTail(measure, "> " + lineBuf + "_", Screen::HEADER_TEXT_W));
         else if (!footerMsg.empty()) f = Row(TextLayout::fit(measure, footerMsg, Screen::HEADER_TEXT_W), "", false, RowStyle::MUTED);
+    }
+
+    // Linhas de uma tarefa na lista: 1, ou 2 se o título não couber (a segunda termina em "..." se ainda faltar)
+    std::vector<std::string> taskLines(const Task &t) const {
+        char buf[24];
+        snprintf(buf, sizeof(buf), "#%u %s ", (unsigned)t.id, t.completed ? "[x]" : "[  ]");
+        // Quebra só o título (o prefixo "[  ]" tem espaços que a quebra de linha juntaria)
+        const std::string prefix = buf;
+        std::vector<std::string> w =
+            TextLayout::wrap(measure, t.title, Screen::CONTENT_TEXT_W - measure.width(prefix));
+        std::vector<std::string> out;
+        out.push_back(prefix + (w.empty() ? std::string() : w[0]));
+        if (w.size() > 1) {
+            std::string rest = w[1];
+            for (size_t i = 2; i < w.size(); i++) rest += " " + w[i];
+            out.push_back(TextLayout::fit(measure, rest, Screen::CONTENT_TEXT_W));
+        }
+        return out;
+    }
+
+    // Quantas linhas um item ocupa na lista
+    int itemHeight(const Item &it) const {
+        if (it.kind == ITEM_EVENT) return 2;
+        if (it.kind == ITEM_TASK) {
+            const Task *t = findTask(it.id);
+            return t ? (int)taskLines(*t).size() : 1;
+        }
+        return 1;
     }
 
     const Task *findTask(uint32_t id) const {

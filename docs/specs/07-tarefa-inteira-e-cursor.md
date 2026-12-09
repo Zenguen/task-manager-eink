@@ -30,6 +30,7 @@ Substitui o limite de 2 linhas (spec 01) e a posição do contexto (spec 06) **n
 
 - **2 ciclos** (`FAST_CLEAR_CYCLES`, ~1,2 s) só quando **a única mudança desde o último desenho foi digitação** (`Change::TYPING`).
 - **4 ciclos** (`PARTIAL_CLEAR_CYCLES`, ~1,8 s) em qualquer outra parcial: comando executado, navegação, relógio. Isso limpa o rodapé quando a resposta aparece.
+- **Depois de digitar, a próxima atualização que não é digitação é completa** (resposta do comando, ou Esc seguido de navegação). Na placa, mesmo 4 ciclos não apagaram os restos da digitação no rodapé (foto de 2026-12-09), e a completa custa quase o mesmo (~1,9 s contra ~1,8 s), só que pisca. Digitar continua com a parcial curta, então durante a digitação ainda pode aparecer sujeira, que some quando o comando roda.
 - A completa continua igual. O log mostra os ciclos: `[EPD] Parcial: ..., N ciclos, ... ms`.
 
 ## 4. Testes (PC)

@@ -431,21 +431,29 @@ void test_textos_cabem_na_largura() {
     f.key(InputType::DOWN);
     Screen s = f.sm.build();
     TEST_ASSERT_TRUE(f.mono.width(s.content(1).left) <= Screen::CONTENT_TEXT_W);
-    TEST_ASSERT_TRUE(f.mono.width(s.content(2).left) <= Screen::CONTENT_TEXT_W);
-    TEST_ASSERT_EQUAL_STRING("...", s.content(2).left.substr(s.content(2).left.size() - 3).c_str());
+    // texto inteiro (spec 07): todas as linhas cabem e a última termina com a última palavra
+    int r = 1;
+    while (s.content(r + 1).left != "") {
+        TEST_ASSERT_TRUE(f.mono.width(s.content(r).left) <= Screen::CONTENT_TEXT_W);
+        r++;
+    }
+    TEST_ASSERT_TRUE(r >= 3);
+    TEST_ASSERT_EQUAL_STRING("tela", s.content(r).left.substr(s.content(r).left.size() - 4).c_str());
 }
 
-void test_titulo_de_tarefa_em_duas_linhas() {
+void test_tarefa_com_texto_inteiro() {
     Fixture f;
     f.tasks.addTask("Comprar o encoder I2C e o cabo STEMMA QT @casa");  // 46 + "#1 [  ] " > 38 caracteres
     f.tasks.addTask("curta");
     f.key(InputType::RIGHT);
     f.key(InputType::DOWN);
     Screen s = f.sm.build();
-    // "@casa" à direita da primeira linha reduz a largura dela
-    TEST_ASSERT_EQUAL_STRING("#1 [  ] Comprar o encoder I2C e", s.content(1).left.c_str());
-    TEST_ASSERT_EQUAL_STRING("@casa", s.content(1).right.c_str());
-    TEST_ASSERT_EQUAL_STRING("o cabo STEMMA QT", s.content(2).left.c_str());
+    // contexto no fim da tarefa, à direita da última linha
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] Comprar o encoder I2C e o cabo", s.content(1).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("", s.content(1).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("STEMMA QT", s.content(2).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("@casa", s.content(2).right.c_str());
+    TEST_ASSERT_TRUE(s.content(2).rightMuted);
     TEST_ASSERT_TRUE(s.content(1).selected);
     TEST_ASSERT_FALSE(s.content(2).selected);
     TEST_ASSERT_EQUAL_STRING("#2 [  ] curta", s.content(3).left.c_str());
@@ -757,6 +765,66 @@ void test_nota_a_partir_do_evento() {
     TEST_ASSERT_EQUAL_STRING("{{evento:1}}", f.notes.getNote(2)->content.c_str());
 }
 
+void test_contexto_em_linha_propria_e_limite() {
+    MonoMeasurer m(12);  // 38 caracteres por linha
+    Task a(1, "abcde fghij klmno pqrst uvwxyz @trabalho");
+    std::vector<Row> r = TaskView::rows(a, "#1 [  ] ", m);
+    TEST_ASSERT_EQUAL(2, r.size());  // a primeira linha ficou cheia (38): o contexto vai para outra
+    TEST_ASSERT_EQUAL_STRING("", r[1].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("@trabalho", r[1].right.c_str());
+    std::string longo;
+    for (int i = 0; i < 200; i++) longo += "palavra ";
+    Task b(2, longo + "@x");
+    r = TaskView::rows(b, "#2 [  ] ", m);
+    TEST_ASSERT_EQUAL(Screen::CONTENT_ROWS, r.size());
+    TEST_ASSERT_EQUAL_STRING("...", r[r.size() - 2].left.substr(r[r.size() - 2].left.size() - 3).c_str());
+    TEST_ASSERT_EQUAL_STRING("@x", r.back().right.c_str());
+    TEST_ASSERT_EQUAL(1, TaskView::rows(b, "[  ] ", m, 1).size());
+}
+
+void test_nota_cursor_por_item() {
+    Fixture f;
+    f.notes.addNote("N", "- [ ] um item de checklist bem comprido que ocupa duas linhas - [ ] b\nfim");
+    f.type("abrir 1\n");
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("[  ] b", s.content(2).left.c_str());
+    f.key(InputType::DOWN);  // pula a segunda linha do primeiro item
+    s = f.sm.build();
+    TEST_ASSERT_TRUE(s.content(2).selected);
+    TEST_ASSERT_FALSE(s.content(1).selected);
+    f.key(InputType::DOWN);
+    TEST_ASSERT_TRUE(f.sm.build().content(3).selected);  // "fim": linha de texto é uma parada
+    f.key(InputType::UP);
+    f.key(InputType::UP);
+    TEST_ASSERT_TRUE(f.sm.build().content(0).selected);  // volta ao começo do primeiro item
+    TEST_ASSERT_EQUAL(ScreenManager::NAV, f.sm.buttonClick());
+    f.sm.buttonClick();
+    f.sm.buttonClick();  // depois do último, o botão volta ao topo
+    TEST_ASSERT_TRUE(f.sm.build().content(0).selected);
+}
+
+void test_atualizacao_so_do_cursor() {
+    Fixture f;
+    f.tasks.addTask("a");
+    f.tasks.addTask("b");
+    f.key(InputType::RIGHT);
+    RefreshPolicy p;
+    TEST_ASSERT_TRUE(p.decide(f.sm.build()).full);
+    f.key(InputType::DOWN);  // cursor do filtro para "a": só o ▶ muda
+    RefreshPolicy::Decision d = p.decide(f.sm.build());
+    TEST_ASSERT_FALSE(d.full);
+    TEST_ASSERT_TRUE(d.cursorOnly);
+    TEST_ASSERT_TRUE(d.headerRight);  // "2 tarefas" -> "1 de 2"
+    TEST_ASSERT_EQUAL(2, d.rows.size());  // filtro e "a" (o cabeçalho sai da lista)
+    TEST_ASSERT_EQUAL(Screen::CONTENT_FIRST, d.rows[0]);
+    TEST_ASSERT_EQUAL(0, p.partialsSinceFull());  // não conta para a completa periódica
+    f.key(InputType::SELECT);  // marca "a": o texto muda
+    d = p.decide(f.sm.build());
+    TEST_ASSERT_FALSE(d.cursorOnly);
+    TEST_ASSERT_FALSE(d.full);
+    TEST_ASSERT_EQUAL(1, p.partialsSinceFull());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_cabecalho_duas_linhas);
@@ -798,7 +866,10 @@ int main() {
     RUN_TEST(test_inicio_limita_hoje_e_tarefas);
     RUN_TEST(test_inicio_acoes);
     RUN_TEST(test_textos_cabem_na_largura);
-    RUN_TEST(test_titulo_de_tarefa_em_duas_linhas);
+    RUN_TEST(test_tarefa_com_texto_inteiro);
+    RUN_TEST(test_atualizacao_so_do_cursor);
+    RUN_TEST(test_nota_cursor_por_item);
+    RUN_TEST(test_contexto_em_linha_propria_e_limite);
     RUN_TEST(test_rolagem_com_tarefas_de_duas_linhas);
     RUN_TEST(test_ajuda_abre_rola_e_volta);
     RUN_TEST(test_ajuda_cabe_na_tela);

@@ -85,13 +85,34 @@ public:
     }
 
     void draw(const Screen &s, const RefreshPolicy::Decision &d) {
-        if (d.full) { drawFull(s); return; }
+        if (d.full) {
+            drawFull(s);
+            lastHeaderRightW = font.width(s.rows[Screen::HEADER_2].right);
+            return;
+        }
         if (d.rows.empty()) return;
         std::pair<int, int> span = rowSpan(d.rows);
         uint32_t t0 = millis();
+        if (d.cursorOnly) {
+            renderRows(s, span.first, span.second);
+            int hx0 = W;
+            if (d.headerRight) {  // canto direito da linha 2 do cabeçalho ("2 de 5"), do maior texto entre o velho e o novo
+                const int rw = std::max(lastHeaderRightW, font.width(s.rows[Screen::HEADER_2].right));
+                hx0 = std::max(0, (W - Screen::MARGIN - rw - 4) & ~1);
+                renderRows(s, Screen::HEADER_2, Screen::HEADER_2);
+            }
+            epd_poweron();
+            pushArea(span.first, span.second, CURSOR_X0, CURSOR_X1);
+            if (d.headerRight) pushArea(Screen::HEADER_2, Screen::HEADER_2, hx0, W);
+            epd_poweroff();
+            lastHeaderRightW = font.width(s.rows[Screen::HEADER_2].right);
+            Serial.printf("[EPD] Cursor: linhas %d a %d, %lu ms\n", span.first, span.second, (unsigned long)(millis() - t0));
+            return;
+        }
         epd_poweron();
         drawBand(s, span.first, span.second);
         epd_poweroff();
+        lastHeaderRightW = font.width(s.rows[Screen::HEADER_2].right);
         Serial.printf("[EPD] Parcial: %u linha(s) mudada(s), linhas %d a %d, %lu ms\n", (unsigned)d.rows.size(),
                       span.first, span.second, (unsigned long)(millis() - t0));
     }
@@ -114,6 +135,8 @@ private:
     }
 
     // ---------- Completa ----------
+    int lastHeaderRightW = 0;  // largura do "2 de 5" desenhado por último
+
     void drawFull(const Screen &s) {
         uint32_t t0 = millis();
         for (oy = 0; oy < H; oy += EPD_HEIGHT) {
@@ -132,6 +155,16 @@ private:
 
     // ---------- Parcial: linhas first..last numa faixa só ----------
     void drawBand(const Screen &s, int first, int last) {
+        renderRows(s, first, last);
+        pushArea(first, last, 0, W);
+    }
+
+    // Coluna do cursor ▶ em retrato (x), com folga; largura par
+    static const int CURSOR_X0 = Screen::MARGIN - 4;   // 16
+    static const int CURSOR_X1 = Screen::MARGIN + 20;  // 40
+
+    // Desenha as linhas first..last no buffer retrato e gira para o framebuffer físico
+    void renderRows(const Screen &s, int first, int last) {
         const int32_t y0 = Screen::rowTop(first), y1 = Screen::rowTop(last) + Screen::ROW_H;
         // O buffer strip tem no máximo 540 linhas retrato: faixas mais altas são desenhadas em partes
         for (oy = y0; oy < y1; oy += EPD_HEIGHT) {
@@ -141,21 +174,29 @@ private:
             drawDecorations();  // réguas que caem dentro da faixa (entre o cabeçalho e o conteúdo, por exemplo)
             rotateStripInto(oy, bandH);
         }
+    }
 
-        // A faixa [y0, y1) em retrato é a coluna [x, x+h) da tela física, com 540 de altura
+    // Manda para a tela o retângulo retrato [x0, x1) x [linhas first..last].
+    // Na tela física: colunas [x, x+h) (de rowTop) e linhas físicas só do intervalo x0..x1 em retrato.
+    // As linhas físicas fora da área são puladas rápido pela biblioteca, então área estreita = rápido.
+    void pushArea(int first, int last, int x0, int x1) {
+        const int32_t y0 = Screen::rowTop(first), y1 = Screen::rowTop(last) + Screen::ROW_H;
         const int32_t h = y1 - y0;
 #if PORTRAIT_ROTATION == 270
         int32_t x = EPD_WIDTH - y1;
+        int32_t py = x0;  // linha física = x retrato
 #else
         int32_t x = y0;
+        int32_t py = EPD_HEIGHT - x1;  // linha física = 539 - x retrato
 #endif
+        const int32_t ph = x1 - x0;
         const int rowBytes = h / 2;  // x e h são pares (Screen::rowTop)
-        for (int r = 0; r < EPD_HEIGHT; r++) memcpy(part + r * rowBytes, fb + r * (EPD_WIDTH / 2) + x / 2, rowBytes);
+        for (int r = 0; r < ph; r++) memcpy(part + r * rowBytes, fb + (py + r) * (EPD_WIDTH / 2) + x / 2, rowBytes);
         Rect_t area;
         area.x = x;
-        area.y = 0;
+        area.y = py;
         area.width = h;
-        area.height = EPD_HEIGHT;
+        area.height = ph;
         epd_clear_area_cycles(area, PARTIAL_CLEAR_CYCLES, 50);
         epd_draw_grayscale_image(area, part);
     }

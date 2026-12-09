@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -97,6 +98,39 @@ private:
         return out.isValid();  // calendário real: rejeita 31/04, 29/02 fora de ano bissexto
     }
 
+    // Nível de prioridade: alta|normal|baixa, a|n|b ou 2|1|0 (spec 09)
+    static bool parsePriority(const std::string &s, Priority &out) {
+        std::string l = DateParser::normalize(s);
+        if (l == "alta" || l == "a" || l == "2") out = Priority::PRIORITY_HIGH;
+        else if (l == "normal" || l == "n" || l == "1") out = Priority::PRIORITY_MEDIUM;
+        else if (l == "baixa" || l == "b" || l == "0") out = Priority::PRIORITY_LOW;
+        else return false;
+        return true;
+    }
+
+    static const char *priorityName(Priority p) {
+        return p == Priority::PRIORITY_HIGH ? "alta" : p == Priority::PRIORITY_LOW ? "baixa" : "normal";
+    }
+
+    // Tira do título as palavras feitas só de "!" e devolve a prioridade pela maior delas:
+    // ! baixa, !! normal, !!! (ou mais) alta; sem nenhuma, normal (spec 09)
+    static Priority takeBangs(std::string &title) {
+        std::string out;
+        size_t most = 0;
+        size_t i = 0;
+        while (i < title.size()) {
+            size_t end = title.find(' ', i);
+            if (end == std::string::npos) end = title.size();
+            std::string w = title.substr(i, end - i);
+            if (!w.empty() && w.find_first_not_of('!') == std::string::npos) most = std::max(most, w.size());
+            else if (!w.empty()) out += (out.empty() ? "" : " ") + w;
+            i = end + 1;
+        }
+        if (most == 0) return Priority::PRIORITY_MEDIUM;
+        title = out;
+        return most == 1 ? Priority::PRIORITY_LOW : most == 2 ? Priority::PRIORITY_MEDIUM : Priority::PRIORITY_HIGH;
+    }
+
     static Result badDate() { return err("Data invalida. Veja help."); }
 
     // Atalhos de data (spec 08). Aniversários guardam só mês e dia, no ano 2000 (bissexto, aceita 29/02).
@@ -146,8 +180,9 @@ private:
         std::string out = buf;
         if (tasks.getTasks().empty()) out += "(vazia)\n";
         for (const auto &task : tasks.getTasks()) {
-            snprintf(buf, sizeof(buf), "#%u [%c] ", (unsigned)task.id, task.completed ? 'x' : ' ');
-            out += buf + task.title + "\n";
+            snprintf(buf, sizeof(buf), "#%u [%c] %s", (unsigned)task.id, task.completed ? 'x' : ' ',
+                     task.priority == Priority::PRIORITY_HIGH ? "! " : "");
+            out += buf + task.title + (task.priority == Priority::PRIORITY_LOW ? " (baixa)" : "") + "\n";
         }
         out += "\n--- NOTAS ---\n";
         if (notes.getNotes().empty()) out += "(vazia)\n";
@@ -196,8 +231,18 @@ private:
 
         // Tarefas
         if (startsWith(cmd, "add-task", arg)) {
+            Priority p = takeBangs(arg);
             if (arg.empty()) return err("Use: add-task <titulo>");
-            return ok("Tarefa #%u criada.", tasks.addTask(arg));
+            return ok("Tarefa #%u criada.", tasks.addTask(arg, p));
+        }
+        if (startsWith(cmd, "prio-task", arg)) {
+            std::string level;
+            Priority p;
+            if (!splitId(arg, id, level) || !parsePriority(level, p)) return err("Use: prio-task <id> alta|normal|baixa");
+            if (!tasks.setPriority(id, p)) return err("Tarefa nao encontrada.");
+            char buf[64];
+            snprintf(buf, sizeof(buf), "[OK] Tarefa #%u: prioridade %s.", (unsigned)id, priorityName(p));
+            return Result(true, buf);
         }
         if (startsWith(cmd, "toggle-task", arg)) {
             if (!parseId(arg, id)) return err("Use: toggle-task <id>");

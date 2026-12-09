@@ -79,13 +79,13 @@ Os headers são *header-only* e só são incluídos por `main.cpp`. As fontes da
 
 Arquivos `/tasks.json`, `/notes.json` e `/events.json`, cada um com um array JSON. Cada alteração regrava o arquivo inteiro. O `nextId` é recalculado como maior id + 1 ao carregar, e `clear()` volta a numeração para 1.
 
-- Task: `{id, title, completed, priority}`. `priority` é 0, 1 ou 2 e ainda não é usado na UI.
+- Task: `{id, title, completed, priority}`. `priority`: 0 baixa, 1 normal (padrão), 2 alta (spec 09).
 - Note: `{id, title, content}`
 - Event: `{id, title, year, month, day, annual}`
 
 ## Comportamento atual (base para as specs)
 
-Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda). Início como resumo do dia (Hoje, Próximos, Tarefas, Notas; marcar tarefa e abrir evento direto dali): `docs/specs/04-inicio-resumo-do-dia.md`. Contexto `@tag` mostrado à direita do título e `nota` a partir de evento: `docs/specs/06-contexto-e-nota-de-evento.md`. Tarefa com o texto inteiro (contexto na última linha), cursor por item nas notas e ciclos de limpeza da parcial: `docs/specs/07-tarefa-inteira-e-cursor.md`. Shortcodes e checklists nas notas (`- [ ] item` numa linha só, `{{evento:N}}`, `{{tasks:3,5}}` / `{{tasks:@casa}}`; o texto salvo nunca muda): `docs/specs/05-shortcodes-e-checklists.md`. Atalhos de data em eventos e aniversários: `docs/specs/08-atalhos-de-data.md`.
+Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda). Início como resumo do dia (Hoje, Próximos, Tarefas, Notas; marcar tarefa e abrir evento direto dali): `docs/specs/04-inicio-resumo-do-dia.md`. Contexto `@tag` mostrado à direita do título e `nota` a partir de evento: `docs/specs/06-contexto-e-nota-de-evento.md`. Tarefa com o texto inteiro (contexto na última linha), cursor por item nas notas e ciclos de limpeza da parcial: `docs/specs/07-tarefa-inteira-e-cursor.md`. Shortcodes e checklists nas notas (`- [ ] item` numa linha só, `{{evento:N}}`, `{{tasks:3,5}}` / `{{tasks:@casa}}`; o texto salvo nunca muda): `docs/specs/05-shortcodes-e-checklists.md`. Atalhos de data em eventos e aniversários: `docs/specs/08-atalhos-de-data.md`. Prioridade de tarefas (`!` alta, cinza baixa, pendentes ordenadas por prioridade): `docs/specs/09-prioridade-de-tarefas.md`.
 
 Resumo da entrada:
 
@@ -104,7 +104,8 @@ Redesenho: navegação na hora, digitação 300 ms depois da última tecla, muda
 
 ```
 help | ajuda | listar | list
-add-task <titulo>        toggle-task <id>        del-task <id>
+add-task <titulo> [!|!!|!!!]  toggle-task <id>        del-task <id>
+prio-task <id> alta|normal|baixa                 prio <nivel>  (tarefa do cursor)
 add-note <titulo> | <texto>                      del-note <id>
 add-event <titulo> | <data>                      del-event <id>
 add-bday <titulo> | <data>                       (repete todo ano; guarda dia e mes)
@@ -126,4 +127,3 @@ Contexto de tarefa = palavra do título começando com `@`. As respostas começa
 - Validar na placa: o botão no GPIO21 e o sentido de `PORTRAIT_ROTATION`.
 - Teclado BlackBerry e roda (spec 02): gerar `InputEvent` e passar para `ScreenManager::handle`.
 - Validar na placa: fantasmas com a regra 2 ciclos só na digitação / 4 no resto; leitura da bateria (o log mostrou 4,25 V).
-- Prioridade de tarefas na UI.

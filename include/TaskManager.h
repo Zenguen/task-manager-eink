@@ -16,8 +16,8 @@ private:
 public:
     explicit TaskManager(IStorage &s) : storage(s) {}
 
-    uint32_t addTask(const std::string &title) {
-        tasks.emplace_back(nextId, title);
+    uint32_t addTask(const std::string &title, Priority p = Priority::PRIORITY_MEDIUM) {
+        tasks.emplace_back(nextId, title, p);
         uint32_t createdId = nextId++;
         saveToFile();
         return createdId;
@@ -39,6 +39,17 @@ public:
         for (auto &task : tasks) {
             if (task.id == id) {
                 task.title = title;
+                saveToFile();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool setPriority(uint32_t id, Priority p) {
+        for (auto &task : tasks) {
+            if (task.id == id) {
+                task.priority = p;
                 saveToFile();
                 return true;
             }
@@ -100,6 +111,7 @@ public:
             std::string title = obj["title"].as<std::string>();
             bool completed = obj["completed"] | false;
             int prioInt = obj["priority"] | static_cast<int>(Priority::PRIORITY_MEDIUM);
+            if (prioInt < 0 || prioInt > 2) prioInt = static_cast<int>(Priority::PRIORITY_MEDIUM);
 
             Task t(id, title, static_cast<Priority>(prioInt));
             t.completed = completed;

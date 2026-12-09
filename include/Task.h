@@ -47,6 +47,11 @@ struct Task {
         return out.empty() ? title : out;
     }
 
+    // Pendentes por prioridade (alta antes), mantendo a ordem de id dentro do mesmo nível (spec 09)
+    static bool byPriority(const Task *a, const Task *b) {
+        return static_cast<int>(a->priority) > static_cast<int>(b->priority);
+    }
+
     bool hasContext(const std::string &ctx) const {
         std::vector<std::string> c = contexts();
         for (size_t i = 0; i < c.size(); i++) if (c[i] == ctx) return true;

@@ -832,11 +832,24 @@ int findRow(const Screen &s, const std::string &text) {
 
 void test_prioridade_comandos() {
     Fixture f;
-    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #1 criada.", run(f, "add-task Pagar luz ! @casa").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #1 criada.", run(f, "add-task Pagar luz !!! @casa").c_str());
     TEST_ASSERT_EQUAL_STRING("Pagar luz @casa", f.tasks.getTasks()[0].title.c_str());
     TEST_ASSERT_TRUE(f.tasks.getTasks()[0].priority == Priority::PRIORITY_HIGH);
     run(f, "add-task Ler livro");
     TEST_ASSERT_TRUE(f.tasks.getTasks()[1].priority == Priority::PRIORITY_MEDIUM);
+    // na criação: ! baixa, !! normal, !!! ou mais alta; "!" colado na palavra é texto
+    Fixture g;
+    run(g, "add-task a !");
+    run(g, "add-task !! b");
+    run(g, "add-task c !!!!");
+    run(g, "add-task urgente!");
+    TEST_ASSERT_TRUE(g.tasks.getTasks()[0].priority == Priority::PRIORITY_LOW);
+    TEST_ASSERT_EQUAL_STRING("a", g.tasks.getTasks()[0].title.c_str());
+    TEST_ASSERT_TRUE(g.tasks.getTasks()[1].priority == Priority::PRIORITY_MEDIUM);
+    TEST_ASSERT_EQUAL_STRING("b", g.tasks.getTasks()[1].title.c_str());
+    TEST_ASSERT_TRUE(g.tasks.getTasks()[2].priority == Priority::PRIORITY_HIGH);
+    TEST_ASSERT_TRUE(g.tasks.getTasks()[3].priority == Priority::PRIORITY_MEDIUM);
+    TEST_ASSERT_EQUAL_STRING("urgente!", g.tasks.getTasks()[3].title.c_str());
     TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #2: prioridade baixa.", run(f, "prio-task 2 baixa").c_str());
     TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #2: prioridade alta.", run(f, "prio-task 2 A").c_str());
     TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #2: prioridade normal.", run(f, "prio-task 2 1").c_str());
@@ -844,7 +857,7 @@ void test_prioridade_comandos() {
     TEST_ASSERT_EQUAL_STRING("[ERRO] Use: prio-task <id> alta|normal|baixa", run(f, "prio-task 2").c_str());
     TEST_ASSERT_EQUAL_STRING("[ERRO] Tarefa nao encontrada.", run(f, "prio-task 9 alta").c_str());
     TEST_ASSERT_EQUAL_STRING("[ERRO] Use: add-task <titulo>", run(f, "add-task !").c_str());
-    run(f, "edit-task 1 Pagar agua ! @casa");  // edit não muda a prioridade; o ! fica no texto
+    run(f, "edit-task 1 Pagar agua ! @casa");    // edit não muda a prioridade; o ! fica no texto
     TEST_ASSERT_EQUAL_STRING("Pagar agua ! @casa", f.tasks.getTasks()[0].title.c_str());
     TEST_ASSERT_TRUE(f.tasks.getTasks()[0].priority == Priority::PRIORITY_HIGH);
     // persistência

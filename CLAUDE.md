@@ -104,7 +104,7 @@ Redesenho: navegação na hora, digitação 300 ms depois da última tecla, muda
 
 ```
 help | ajuda | listar | list
-add-task <titulo> [!]    toggle-task <id>        del-task <id>
+add-task <titulo> [!|!!|!!!]  toggle-task <id>        del-task <id>
 prio-task <id> alta|normal|baixa                 prio <nivel>  (tarefa do cursor)
 add-note <titulo> | <texto>                      del-note <id>
 add-event <titulo> | <data>                      del-event <id>

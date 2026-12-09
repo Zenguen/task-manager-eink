@@ -24,7 +24,7 @@ A marca vale em todo lugar onde a tarefa aparece: na lista de Tarefas, no Iníci
 
 | Comando | Efeito |
 |---|---|
-| `add-task <título> !` | Um `!` sozinho em qualquer posição do título cria a tarefa com prioridade alta. O `!` não fica no título. |
+| `add-task <título> !` / `!!` / `!!!` | Uma palavra feita só de exclamações, em qualquer posição do título, define a prioridade: `!` baixa, `!!` normal, `!!!` ou mais alta. Ela não fica no título. Sem exclamação, normal. `!` colado numa palavra (`urgente!`) é texto. (Pedido do usuário em 2026-12-09.) |
 | `prio-task <id> <nível>` | Troca a prioridade. O nível pode ser `alta`/`normal`/`baixa`, `a`/`n`/`b` ou `2`/`1`/`0`. |
 | `prio <nível>` | Troca a prioridade da tarefa do cursor: na lista de Tarefas, no Início ou numa linha de `{{tasks:...}}` em Ler nota. |
 
@@ -41,7 +41,7 @@ A marca vale em todo lugar onde a tarefa aparece: na lista de Tarefas, no Iníci
 
 ## 5. Testes (PC)
 
-- `add-task Pagar luz ! @casa` grava "Pagar luz @casa" com prioridade alta.
+- `add-task Pagar luz !!! @casa` grava "Pagar luz @casa" com prioridade alta; `!` dá baixa, `!!` normal, `!!!!` alta; `urgente!` fica no título.
 - `prio-task` com os três jeitos de escrever o nível, e erros (id inexistente, nível inválido).
 - `prio` no cursor em Tarefas, no Início e em Ler nota; fora de tarefa dá erro.
 - Ordem: alta antes de normal antes de baixa, concluídas no fim; o cursor acompanha a tarefa que mudou de lugar.

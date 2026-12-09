@@ -32,7 +32,7 @@ inline const std::vector<Section> &sections() {
     }};
     Section tasks = {"Tarefas", {
         {"add-task <título>", "nova tarefa; use @contexto no título"},
-        {"add-task <título> !", "com ! sozinho: prioridade alta"},
+        {"add-task <título> !|!!|!!!", "prioridade baixa | normal | alta"},
         {"prio-task <id> alta|normal|baixa", "alta: ! na frente; baixa: cinza"},
         {"toggle-task <id>", "marca ou desmarca"},
         {"edit-task <id> <título>", "troca o título"},

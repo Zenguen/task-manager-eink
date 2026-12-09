@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -111,21 +112,23 @@ private:
         return p == Priority::PRIORITY_HIGH ? "alta" : p == Priority::PRIORITY_LOW ? "baixa" : "normal";
     }
 
-    // Tira as palavras "!" do título; devolve true se havia alguma
-    static bool takeBang(std::string &title) {
+    // Tira do título as palavras feitas só de "!" e devolve a prioridade pela maior delas:
+    // ! baixa, !! normal, !!! (ou mais) alta; sem nenhuma, normal (spec 09)
+    static Priority takeBangs(std::string &title) {
         std::string out;
-        bool found = false;
+        size_t most = 0;
         size_t i = 0;
         while (i < title.size()) {
             size_t end = title.find(' ', i);
             if (end == std::string::npos) end = title.size();
             std::string w = title.substr(i, end - i);
-            if (w == "!") found = true;
+            if (!w.empty() && w.find_first_not_of('!') == std::string::npos) most = std::max(most, w.size());
             else if (!w.empty()) out += (out.empty() ? "" : " ") + w;
             i = end + 1;
         }
-        if (found) title = out;
-        return found;
+        if (most == 0) return Priority::PRIORITY_MEDIUM;
+        title = out;
+        return most == 1 ? Priority::PRIORITY_LOW : most == 2 ? Priority::PRIORITY_MEDIUM : Priority::PRIORITY_HIGH;
     }
 
     static Result badDate() { return err("Data invalida. Veja help."); }
@@ -228,9 +231,9 @@ private:
 
         // Tarefas
         if (startsWith(cmd, "add-task", arg)) {
-            bool high = takeBang(arg);
+            Priority p = takeBangs(arg);
             if (arg.empty()) return err("Use: add-task <titulo>");
-            return ok("Tarefa #%u criada.", tasks.addTask(arg, high ? Priority::PRIORITY_HIGH : Priority::PRIORITY_MEDIUM));
+            return ok("Tarefa #%u criada.", tasks.addTask(arg, p));
         }
         if (startsWith(cmd, "prio-task", arg)) {
             std::string level;

@@ -488,3 +488,25 @@ Respostas começam com [OK] ou [ERRO] e aparecem no rodapé da tela.
 [EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 4, 4 ciclos, 1825 ms
 [EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
 [EPD] Completa: 1907 ms
+[EPD] Completa: 1918 ms
+[EPD] Completa: 1914 ms
+[EPD] Completa: 1907 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 4 ciclos, 1816 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 4, 4 ciclos, 1822 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 5, 4 ciclos, 1842 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 6, 4 ciclos, 1849 ms
+[EPD] Completa: 1896 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[OK] Nota #5 editada.
+[EPD] Completa: 1902 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Completa: 1897 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Completa: 1908 ms

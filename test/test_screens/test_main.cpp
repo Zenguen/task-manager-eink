@@ -823,6 +823,104 @@ void test_nota_cursor_por_item() {
     TEST_ASSERT_TRUE(f.sm.build().content(0).selected);
 }
 
+// ---------- Spec 09: prioridade ----------
+int findRow(const Screen &s, const std::string &text) {
+    for (int i = 0; i < Screen::CONTENT_ROWS; i++)
+        if (s.content(i).left.find(text) != std::string::npos) return i;
+    return -1;
+}
+
+void test_prioridade_comandos() {
+    Fixture f;
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #1 criada.", run(f, "add-task Pagar luz ! @casa").c_str());
+    TEST_ASSERT_EQUAL_STRING("Pagar luz @casa", f.tasks.getTasks()[0].title.c_str());
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[0].priority == Priority::PRIORITY_HIGH);
+    run(f, "add-task Ler livro");
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[1].priority == Priority::PRIORITY_MEDIUM);
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #2: prioridade baixa.", run(f, "prio-task 2 baixa").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #2: prioridade alta.", run(f, "prio-task 2 A").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #2: prioridade normal.", run(f, "prio-task 2 1").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: prio-task <id> alta|normal|baixa", run(f, "prio-task 2 muito").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: prio-task <id> alta|normal|baixa", run(f, "prio-task 2").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Tarefa nao encontrada.", run(f, "prio-task 9 alta").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: add-task <titulo>", run(f, "add-task !").c_str());
+    run(f, "edit-task 1 Pagar agua ! @casa");  // edit não muda a prioridade; o ! fica no texto
+    TEST_ASSERT_EQUAL_STRING("Pagar agua ! @casa", f.tasks.getTasks()[0].title.c_str());
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[0].priority == Priority::PRIORITY_HIGH);
+    // persistência
+    TaskManager again(f.fs);
+    again.loadFromFile();
+    TEST_ASSERT_TRUE(again.getTasks()[0].priority == Priority::PRIORITY_HIGH);
+    TEST_ASSERT_TRUE(again.getTasks()[1].priority == Priority::PRIORITY_MEDIUM);
+    f.printed.clear();
+    run(f, "prio-task 2 baixa");
+    run(f, "listar");
+    TEST_ASSERT_TRUE(f.printed.find("#1 [ ] ! Pagar agua ! @casa") != std::string::npos);
+    TEST_ASSERT_TRUE(f.printed.find("#2 [ ] Ler livro (baixa)") != std::string::npos);
+}
+
+void test_prioridade_ordem_e_marca() {
+    Fixture f;
+    f.tasks.addTask("normal um");
+    f.tasks.addTask("baixa", Priority::PRIORITY_LOW);
+    f.tasks.addTask("urgente", Priority::PRIORITY_HIGH);
+    f.tasks.addTask("normal dois");
+    f.tasks.addTask("feita", Priority::PRIORITY_HIGH);
+    f.tasks.toggleTask(5);
+    f.key(InputType::RIGHT);  // Tarefas
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("#3 [  ] ! urgente", s.content(1).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] normal um", s.content(2).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("#4 [  ] normal dois", s.content(3).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("#2 [  ] baixa", s.content(4).left.c_str());
+    TEST_ASSERT_TRUE(s.content(4).style == RowStyle::MUTED);
+    TEST_ASSERT_TRUE(s.content(2).style == RowStyle::NORMAL);
+    TEST_ASSERT_EQUAL_STRING("#5 [x] ! feita", s.content(5).left.c_str());  // concluídas no fim
+    // Início: mesma ordem
+    f.key(InputType::LEFT);
+    s = f.sm.build();
+    int u = findRow(s, "urgente"), n = findRow(s, "normal um"), b = findRow(s, "[  ] baixa");
+    TEST_ASSERT_TRUE(u >= 0 && u < n && n < b);
+    TEST_ASSERT_EQUAL_STRING("[  ] ! urgente", s.content(u).left.c_str());
+    TEST_ASSERT_TRUE(s.content(b).style == RowStyle::MUTED);
+}
+
+void test_prioridade_no_cursor() {
+    Fixture f;
+    f.tasks.addTask("a");
+    f.tasks.addTask("b");
+    f.key(InputType::RIGHT);
+    f.type("prio alta\n");
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Nenhuma tarefa no cursor.", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    f.key(InputType::DOWN);
+    f.key(InputType::DOWN);  // cursor em #2
+    f.type("prio alta\n");
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("[OK] Tarefa #2: prioridade alta.", s.rows[Screen::FOOTER].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("#2 [  ] ! b", s.content(1).left.c_str());  // subiu
+    TEST_ASSERT_TRUE(s.content(1).selected);                          // e o cursor foi junto
+    // Ler nota: linha de {{tasks}}
+    f.notes.addNote("N", "texto {{tasks:1}}");
+    f.type("abrir 1\n");
+    f.type("prio b\n");  // cursor em "texto"
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Nenhuma tarefa no cursor.", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    f.key(InputType::DOWN);
+    f.type("prio b\n");
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[0].priority == Priority::PRIORITY_LOW);
+    TEST_ASSERT_TRUE(f.sm.build().content(1).style == RowStyle::MUTED);
+}
+
+void test_prioridade_em_tasks_contexto() {
+    Fixture f;
+    f.tasks.addTask("x @c");
+    f.tasks.addTask("y @c", Priority::PRIORITY_HIGH);
+    std::vector<NoteView::Line> l = lay(f, "{{tasks:@c}}");
+    TEST_ASSERT_EQUAL_STRING("[  ] #2 ! y", l[0].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] #1 x", l[1].text.c_str());
+    l = lay(f, "{{tasks:1,2}}");  // lista explícita mantém a ordem escrita
+    TEST_ASSERT_EQUAL_STRING("[  ] #1 x", l[0].text.c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_cabecalho_duas_linhas);
@@ -872,5 +970,9 @@ int main() {
     RUN_TEST(test_ajuda_cabe_na_tela);
     RUN_TEST(test_ajuda_no_serial_alinhada);
     RUN_TEST(test_atalhos_de_data_nos_comandos);
+    RUN_TEST(test_prioridade_comandos);
+    RUN_TEST(test_prioridade_ordem_e_marca);
+    RUN_TEST(test_prioridade_no_cursor);
+    RUN_TEST(test_prioridade_em_tasks_contexto);
     return UNITY_END();
 }

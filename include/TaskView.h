@@ -25,12 +25,13 @@ static const int MAX_LINES = Screen::CONTENT_ROWS;
 
 inline std::vector<Row> rows(const Task &t, const std::string &prefix, const TextMeasurer &m, int maxLines = MAX_LINES) {
     const std::string ctx = contextLabel(t, m);
-    const std::string title = t.plainTitle();
+    const std::string title = (t.priority == Priority::PRIORITY_HIGH ? "! " : "") + t.plainTitle();
+    const RowStyle style = t.priority == Priority::PRIORITY_LOW ? RowStyle::MUTED : RowStyle::NORMAL;
     const int ctxW = ctx.empty() ? 0 : m.width(ctx) + Screen::GAP;
     const int prefixW = m.width(prefix);
     std::vector<Row> out;
     if (maxLines <= 1) {
-        Row r(prefix + TextLayout::fit(m, title, Screen::CONTENT_TEXT_W - prefixW - ctxW), ctx);
+        Row r(prefix + TextLayout::fit(m, title, Screen::CONTENT_TEXT_W - prefixW - ctxW), ctx, false, style);
         r.rightMuted = true;
         out.push_back(r);
         return out;
@@ -52,10 +53,10 @@ inline std::vector<Row> rows(const Task &t, const std::string &prefix, const Tex
         lines.resize(limit);
         lines.back() = TextLayout::fit(m, tail, Screen::CONTENT_TEXT_W);
     }
-    for (size_t i = 0; i < lines.size(); i++) out.push_back(Row(lines[i]));
+    for (size_t i = 0; i < lines.size(); i++) out.push_back(Row(lines[i], "", false, style));
     if (!ctx.empty()) {
         if (m.width(out.back().left) + ctxW <= Screen::CONTENT_TEXT_W) out.back().right = ctx;
-        else out.push_back(Row("", ctx));
+        else out.push_back(Row("", ctx, false, style));
         out.back().rightMuted = true;
     }
     return out;

@@ -142,6 +142,9 @@ private:
         for (int pass = 0; pass < 2; pass++)  // pendentes antes das concluídas
             for (const auto &t : tasks.getTasks())
                 if (t.completed == (pass == 1) && (ctxFilter.empty() || t.hasContext(ctxFilter))) out.push_back(&t);
+        size_t pending = 0;
+        while (pending < out.size() && !out[pending]->completed) pending++;
+        std::stable_sort(out.begin(), out.begin() + pending, Task::byPriority);  // spec 09
         return out;
     }
 
@@ -431,6 +434,7 @@ private:
             }
             if (CommandProcessor::startsWith(cmd, "edit", arg)) return editCurrent(arg);
             if (CommandProcessor::startsWith(cmd, "nota", arg)) return noteFromEvent(arg);
+            if (CommandProcessor::startsWith(cmd, "prio", arg)) return priorityCurrent(arg);
             if (CommandProcessor::startsWith(cmd, "page", arg)) {
                 static const State order[] = {HOME, TASKS, EVENTS, NOTES};
                 if (arg.empty()) return side(+1);
@@ -527,6 +531,23 @@ private:
         const char *cmd = it.kind == ITEM_TASK ? "edit-task" : it.kind == ITEM_NOTE ? "edit-note" : "edit-event";
         char buf[32];
         snprintf(buf, sizeof(buf), "%s %u ", cmd, (unsigned)it.id);
+        return runData(buf + arg);
+    }
+
+    // "prio <nível>": tarefa do cursor, na lista, no Início ou numa linha de {{tasks}} da nota (spec 09)
+    Change priorityCurrent(const std::string &arg) {
+        uint32_t id = 0;
+        if (current == READ_NOTE) {
+            std::vector<NoteView::Line> lines = noteLines();
+            if (sel[READ_NOTE] < (int)lines.size() && lines[sel[READ_NOTE]].action == NoteView::TASK)
+                id = lines[sel[READ_NOTE]].ref;
+        } else {
+            Item it;
+            if (editTarget(it) && it.kind == ITEM_TASK) id = it.id;
+        }
+        if (!id) return fail("Nenhuma tarefa no cursor.");
+        char buf[24];
+        snprintf(buf, sizeof(buf), "prio-task %u ", (unsigned)id);
         return runData(buf + arg);
     }
 
@@ -671,6 +692,7 @@ private:
         // Tarefas: usam o que sobra até a linha vazia antes de Notas
         std::vector<const Task *> pending;
         for (const auto &t : tasks.getTasks()) if (!t.completed) pending.push_back(&t);
+        std::stable_sort(pending.begin(), pending.end(), Task::byPriority);
         out.push_back(HomeLine(contentRow("Tarefas", plural((int)pending.size(), "pendente", "pendentes"), false, T),
                                Item(ITEM_SECTION, TASKS)));
         const int avail = Screen::CONTENT_ROWS - 2 - (int)out.size();  // reserva a linha vazia e Notas

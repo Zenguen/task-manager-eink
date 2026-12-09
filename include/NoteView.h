@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -177,6 +178,10 @@ inline std::vector<TaskRef> taskRefs(const std::string &arg, const TaskManager &
                     TaskRef r = {&t, ""};
                     ids.push_back(r);
                 }
+        size_t pending = 0;
+        while (pending < ids.size() && !ids[pending].task->completed) pending++;
+        std::stable_sort(ids.begin(), ids.begin() + pending,
+                         [](const TaskRef &a, const TaskRef &b) { return Task::byPriority(a.task, b.task); });
         return ids;
     }
     size_t start = 0;
@@ -233,7 +238,7 @@ inline std::vector<Line> layout(const std::string &content, const TextMeasurer &
                 snprintf(buf, sizeof(buf), "%s #%u ", t->completed ? "[x]" : "[  ]", (unsigned)t->id);
                 std::vector<Row> rows = TaskView::rows(*t, buf, m);
                 for (size_t k = 0; k < rows.size(); k++) {
-                    Line ln(rows[k].left, RowStyle::NORMAL, TASK, t->id);
+                    Line ln(rows[k].left, rows[k].style, TASK, t->id);
                     ln.right = rows[k].right;
                     out.push_back(ln);
                 }

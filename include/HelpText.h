@@ -32,6 +32,8 @@ inline const std::vector<Section> &sections() {
     }};
     Section tasks = {"Tarefas", {
         {"add-task <título>", "nova tarefa; use @contexto no título"},
+        {"add-task <título> !", "com ! sozinho: prioridade alta"},
+        {"prio-task <id> alta|normal|baixa", "alta: ! na frente; baixa: cinza"},
         {"toggle-task <id>", "marca ou desmarca"},
         {"edit-task <id> <título>", "troca o título"},
         {"del-task <id>", "apaga a tarefa"},
@@ -65,6 +67,7 @@ inline const std::vector<Section> &sections() {
         {"edit <título>", "troca o título"},
         {"edit <título> | <texto ou data>", "nota: texto; evento: data"},
         {"nota [texto]", "no evento: cria nota com ele incluído"},
+        {"prio alta|normal|baixa", "prioridade da tarefa do cursor"},
     }};
     Section nav = {"Navegação", {
         {"page <1-4>", "Início, Tarefas, Eventos, Notas"},

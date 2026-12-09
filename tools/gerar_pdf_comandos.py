@@ -61,10 +61,7 @@ extra_title='Exemplos'
 examples=[
  ('add-task Pagar luz @casa','tarefa com contexto @casa'),
  ('add-event Prova | 2027-03-15','evento com data'),
- ('add-bday Ana | 05-03','aniversário (dia 3 de maio)'),
- ('add-note Ideias | comprar papel','nota com texto'),
  ('edit-task 3 Pagar água','renomeia a tarefa #3'),
- ('edit-event 2 | 2027-04-01','muda só a data do #2'),
  ('edit-note 4 | texto novo','muda só o texto da nota #4'),
  ('add-note Feira | - [ ] leite - [ ] pão','nota com checklist'),
  ('add-note Hoje | {{tasks:@casa}}','nota com as tarefas @casa'),

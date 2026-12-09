@@ -171,7 +171,8 @@ private:
 
         if (r.selected) drawCursor(top);
         if (!r.left.empty()) text(r.left, x, baseline, color);
-        if (!r.right.empty()) text(r.right, W - Screen::MARGIN - font.width(r.right), baseline, color);
+        if (!r.right.empty())
+            text(r.right, W - Screen::MARGIN - font.width(r.right), baseline, r.rightMuted ? MUTED_COLOR : color);
         if (r.style == RowStyle::TITLE) hline(x, top + Screen::ROW_H - 4, W - Screen::MARGIN - x, 0x80);
     }
 

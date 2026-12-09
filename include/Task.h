@@ -32,6 +32,21 @@ struct Task {
         return out;
     }
 
+    // Título sem os @contextos, com os espaços normalizados (para mostrar na tela).
+    // Se só houver contextos, devolve o título original.
+    std::string plainTitle() const {
+        std::string out;
+        size_t i = 0;
+        while (i < title.size()) {
+            size_t end = title.find(' ', i);
+            if (end == std::string::npos) end = title.size();
+            std::string w = title.substr(i, end - i);
+            if (!w.empty() && !(w.size() > 1 && w[0] == '@')) out += (out.empty() ? "" : " ") + w;
+            i = end + 1;
+        }
+        return out.empty() ? title : out;
+    }
+
     bool hasContext(const std::string &ctx) const {
         std::vector<std::string> c = contexts();
         for (size_t i = 0; i < c.size(); i++) if (c[i] == ctx) return true;

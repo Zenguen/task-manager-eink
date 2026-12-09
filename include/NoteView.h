@@ -9,6 +9,7 @@
 #include "EventManager.h"
 #include "Screen.h"
 #include "TaskManager.h"
+#include "TaskView.h"
 #include "TextLayout.h"
 
 // Composição da nota na tela de leitura (C++ puro): checklists voláteis e shortcodes
@@ -19,6 +20,7 @@ enum Action { NONE, CHECK, TASK };
 
 struct Line {
     std::string text;
+    std::string right;  // contextos da tarefa, em cinza
     RowStyle style;
     Action action;
     uint32_t ref;  // CHECK: índice do item da checklist; TASK: id da tarefa
@@ -229,7 +231,12 @@ inline std::vector<Line> layout(const std::string &content, const TextMeasurer &
                 }
                 char buf[24];
                 snprintf(buf, sizeof(buf), "%s #%u ", t->completed ? "[x]" : "[  ]", (unsigned)t->id);
-                pushItem(out, m, buf, t->title, TASK, t->id);
+                std::vector<Row> rows = TaskView::rows(*t, buf, m);
+                for (size_t k = 0; k < rows.size(); k++) {
+                    Line ln(rows[k].left, RowStyle::NORMAL, TASK, t->id);
+                    ln.right = rows[k].right;
+                    out.push_back(ln);
+                }
             }
         }
     }

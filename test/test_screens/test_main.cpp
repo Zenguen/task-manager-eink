@@ -190,14 +190,16 @@ void test_filtro_de_contexto() {
     TEST_ASSERT_EQUAL_STRING("Contexto: todos", f.row(0).c_str());
     f.key(InputType::SELECT);
     TEST_ASSERT_EQUAL_STRING("Contexto: @casa", f.row(0).c_str());
-    TEST_ASSERT_EQUAL_STRING("#1 [  ] Comprar encoder @casa", f.row(1).c_str());
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] Comprar encoder", f.row(1).c_str());
+    TEST_ASSERT_EQUAL_STRING("@casa", f.sm.build().content(1).right.c_str());
+    TEST_ASSERT_TRUE(f.sm.build().content(1).rightMuted);
     TEST_ASSERT_EQUAL_STRING("", f.row(2).c_str());
     f.key(InputType::SELECT);
     TEST_ASSERT_EQUAL_STRING("Contexto: @hardware", f.row(0).c_str());
     f.key(InputType::SELECT);
     TEST_ASSERT_EQUAL_STRING("Contexto: todos", f.row(0).c_str());
     f.type("contexto @hardware\n");
-    TEST_ASSERT_EQUAL_STRING("#2 [  ] Soldar @hardware", f.row(1).c_str());
+    TEST_ASSERT_EQUAL_STRING("#2 [  ] Soldar", f.row(1).c_str());
 }
 
 // ---------- Eventos ----------
@@ -440,8 +442,10 @@ void test_titulo_de_tarefa_em_duas_linhas() {
     f.key(InputType::RIGHT);
     f.key(InputType::DOWN);
     Screen s = f.sm.build();
-    TEST_ASSERT_EQUAL_STRING("#1 [  ] Comprar o encoder I2C e o cabo", s.content(1).left.c_str());
-    TEST_ASSERT_EQUAL_STRING("STEMMA QT @casa", s.content(2).left.c_str());
+    // "@casa" à direita da primeira linha reduz a largura dela
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] Comprar o encoder I2C e", s.content(1).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("@casa", s.content(1).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("o cabo STEMMA QT", s.content(2).left.c_str());
     TEST_ASSERT_TRUE(s.content(1).selected);
     TEST_ASSERT_FALSE(s.content(2).selected);
     TEST_ASSERT_EQUAL_STRING("#2 [  ] curta", s.content(3).left.c_str());
@@ -655,13 +659,14 @@ void test_nota_shortcode_tarefas() {
     std::vector<NoteView::Line> l = lay(f, "Hoje: {{tasks:2, 9}} e {{tarefas:@casa}}");
     TEST_ASSERT_EQUAL(6, l.size());
     TEST_ASSERT_EQUAL_STRING("Hoje:", l[0].text.c_str());
-    TEST_ASSERT_EQUAL_STRING("[  ] #2 relatorio @trab", l[1].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] #2 relatorio", l[1].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("@trab", l[1].right.c_str());
     TEST_ASSERT_EQUAL(NoteView::TASK, l[1].action);
     TEST_ASSERT_EQUAL(2, l[1].ref);
     TEST_ASSERT_EQUAL_STRING("(tarefa #9 não existe)", l[2].text.c_str());
     TEST_ASSERT_EQUAL_STRING("e", l[3].text.c_str());
-    TEST_ASSERT_EQUAL_STRING("[  ] #3 lixo @casa", l[4].text.c_str());  // pendentes primeiro
-    TEST_ASSERT_EQUAL_STRING("[x] #1 luz @casa", l[5].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("[  ] #3 lixo", l[4].text.c_str());  // pendentes primeiro
+    TEST_ASSERT_EQUAL_STRING("[x] #1 luz", l[5].text.c_str());
     TEST_ASSERT_EQUAL_STRING("(nenhuma tarefa @x)", lay(f, "{{tasks:@x}}")[0].text.c_str());
 }
 
@@ -706,6 +711,52 @@ void test_nota_sem_itens_rola_sem_cursor() {
     TEST_ASSERT_EQUAL(ScreenManager::NO_CHANGE, f.key(InputType::SELECT));
 }
 
+// ---------- Contexto à direita e nota de evento (spec 06) ----------
+void test_titulo_sem_contexto() {
+    Task a(1, "@casa Comprar pão");
+    TEST_ASSERT_EQUAL_STRING("Comprar pão", a.plainTitle().c_str());
+    Task b(2, "Revisar  @trab relatório @pc");
+    TEST_ASSERT_EQUAL_STRING("Revisar relatório", b.plainTitle().c_str());
+    Task c(3, "@so");
+    TEST_ASSERT_EQUAL_STRING("@so", c.plainTitle().c_str());
+    Task d(4, "e-mail @ fim");  // "@" sozinho não é contexto
+    TEST_ASSERT_EQUAL_STRING("e-mail @ fim", d.plainTitle().c_str());
+}
+
+void test_contexto_a_direita_no_inicio() {
+    Fixture f;
+    f.tasks.addTask("@casa Comprar pão @mercado");
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("[  ] Comprar pão", s.content(7).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("@casa @mercado", s.content(7).right.c_str());
+    TEST_ASSERT_TRUE(s.content(7).rightMuted);
+    f.key(InputType::DOWN);
+    f.key(InputType::DOWN);  // Próximos, Tarefas, a tarefa
+    f.type("edit\n");
+    TEST_ASSERT_EQUAL_STRING("edit @casa Comprar pão @mercado", f.sm.line().c_str());  // edit usa o título original
+}
+
+void test_nota_a_partir_do_evento() {
+    Fixture f;
+    f.events.addEvent("Prova", SimpleDate(2026, 12, 13));
+    f.type("nota\n");  // Início, cursor no título Próximos
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Nenhum evento no cursor.", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    f.key(InputType::DOWN);  // Prova
+    TEST_ASSERT_EQUAL(ScreenManager::DATA, f.type("nota levar calculadora\n"));
+    TEST_ASSERT_EQUAL(ScreenManager::READ_NOTE, f.sm.state());
+    const Note *n = f.notes.getNote(1);
+    TEST_ASSERT_EQUAL_STRING("Prova", n->title.c_str());
+    TEST_ASSERT_EQUAL_STRING("{{evento:1}} levar calculadora", n->content.c_str());
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("Prova (em 5 d) levar calculadora", s.content(0).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Nota #1 criada.", s.rows[Screen::FOOTER].left.c_str());
+    // em Eventos, sem texto
+    f.type("page 3\n");
+    f.key(InputType::DOWN);
+    f.type("nota\n");
+    TEST_ASSERT_EQUAL_STRING("{{evento:1}}", f.notes.getNote(2)->content.c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_cabecalho_duas_linhas);
@@ -727,6 +778,9 @@ int main() {
     RUN_TEST(test_digitar_muda_so_o_rodape);
     RUN_TEST(test_politica_de_atualizacao);
     RUN_TEST(test_faixas_de_linhas);
+    RUN_TEST(test_titulo_sem_contexto);
+    RUN_TEST(test_contexto_a_direita_no_inicio);
+    RUN_TEST(test_nota_a_partir_do_evento);
     RUN_TEST(test_nota_divide_checklist_numa_linha);
     RUN_TEST(test_nota_shortcode_evento);
     RUN_TEST(test_nota_shortcode_tarefas);

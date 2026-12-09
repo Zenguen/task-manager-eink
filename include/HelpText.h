@@ -70,6 +70,7 @@ inline const std::vector<Section> &sections() {
         {"prio alta|normal|baixa", "prioridade da tarefa do cursor"},
     }};
     Section nav = {"Navegação", {
+        {"busca <texto> | /<texto>", "acha tarefas, eventos e notas; Esc volta"},
         {"page <1-4>", "Início, Tarefas, Eventos, Notas"},
         {"next | prev", "item próximo / anterior"},
         {"ok | voltar", "seleciona / volta"},

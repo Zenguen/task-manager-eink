@@ -10,6 +10,7 @@
 #include "EventManager.h"
 #include "InputService.h"
 #include "DateParser.h"
+#include "Search.h"
 
 void setUp() {}
 void tearDown() {}
@@ -298,6 +299,25 @@ void test_atalhos_erros() {
     DATE_ERR("sexta feira");
 }
 
+// ---------- Spec 10: busca ----------
+void test_busca_compara() {
+    std::vector<std::string> w = Search::words("  Luz  CASA ");
+    TEST_ASSERT_EQUAL(2, w.size());
+    TEST_ASSERT_TRUE(Search::matches(w, Search::normalize("Pagar luz @casa"), false));
+    TEST_ASSERT_FALSE(Search::matches(Search::words("luz trab"), Search::normalize("Pagar luz @casa"), false));
+    TEST_ASSERT_TRUE(Search::matches(Search::words("agua"), Search::normalize("Conta de Água"), false));
+    TEST_ASSERT_TRUE(Search::matches(Search::words("pag"), Search::normalize("Pagar"), false));
+    TEST_ASSERT_FALSE(Search::matches(Search::words(""), "x", false));
+    // parecidos: 1 erro em palavra de 4+ letras
+    TEST_ASSERT_FALSE(Search::matches(Search::words("relatoro"), "relatorio final", false));
+    TEST_ASSERT_TRUE(Search::matches(Search::words("relatoro"), "relatorio final", true));   // falta 1
+    TEST_ASSERT_TRUE(Search::matches(Search::words("relatorxo"), "relatorio final", true));  // troca 1
+    TEST_ASSERT_TRUE(Search::matches(Search::words("relattorio"), "relatorio final", true)); // sobra 1
+    TEST_ASSERT_FALSE(Search::matches(Search::words("rlatoro"), "relatorio final", true));   // 2 erros
+    TEST_ASSERT_FALSE(Search::matches(Search::words("lux"), "luz", true));                    // curta: só exato
+    TEST_ASSERT_EQUAL(0, Search::substringDistance("luz", "pagar luz"));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_editar_nos_gerenciadores);
@@ -321,5 +341,6 @@ int main() {
     RUN_TEST(test_atalhos_dia_da_semana);
     RUN_TEST(test_atalhos_datas_fixas);
     RUN_TEST(test_atalhos_erros);
+    RUN_TEST(test_busca_compara);
     return UNITY_END();
 }

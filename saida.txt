@@ -262,3 +262,147 @@ Respostas começam com [OK] ou [ERRO] e aparecem no rodapé da tela.
 [EPD] Completa: 1905 ms
 [EPD] Completa: 1922 ms
 [EPD] Completa: 1911 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 5 a 6, 1226 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 6 a 7, 1226 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 7 a 9, 1223 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 9 a 10, 1229 ms
+[EPD] Parcial: 4 linha(s) mudada(s), linhas 9 a 17, 1268 ms
+[EPD] Completa: 1912 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 1226 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 3 a 3, 1219 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 4, 1232 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 4 a 4, 1219 ms
+[EPD] Completa: 1914 ms
+[EPD] Completa: 1905 ms
+[EPD] Completa: 1926 ms
+[EPD] Completa: 1905 ms
+[EPD] Completa: 1926 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 11 a 16, 1247 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 10 a 11, 1228 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 9 a 10, 1229 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 7 a 9, 1224 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 6 a 7, 1226 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 5 a 6, 1226 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Completa: 1909 ms
+[EPD] Completa: 1919 ms
+[OK] Nota #4 criada.
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1219 ms
+[EPD] Completa: 1906 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 1223 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 5, 1248 ms
+[EPD] Completa: 1902 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Completa: 1907 ms
+[EPD] Completa: 1926 ms
+[EPD] Completa: 1910 ms
+[EPD] Completa: 1913 ms
+[EPD] Completa: 1907 ms
+[EPD] Completa: 1902 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[BAT] 4.25 V
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 1 a 2, 1229 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 1 a 2, 1230 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[OK] Nota #4 editada.
+[EPD] Parcial: 4 linha(s) mudada(s), linhas 1 a 17, 1311 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1215 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 2 a 17, 1303 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 2 a 17, 1303 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Completa: 1907 ms
+[EPD] Completa: 1903 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Completa: 1908 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[OK] Tarefa #3 criada.
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Completa: 1911 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1215 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Completa: 1906 ms
+[EPD] Completa: 1911 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1215 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1221 ms
+[OK] Nota #4 editada.
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 17, 1322 ms
+[EPD] Parcial: 5 linha(s) mudada(s), linhas 2 a 17, 1315 ms
+[EPD] Parcial: 4 linha(s) mudada(s), linhas 1 a 17, 1318 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 4, 1234 ms
+[EPD] Parcial: 5 linha(s) mudada(s), linhas 2 a 17, 1314 ms
+[EPD] Parcial: 4 linha(s) mudada(s), linhas 1 a 17, 1317 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 1222 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 1224 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 4, 1232 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 5, 1253 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 4 a 17, 1300 ms
+[EPD] Completa: 1920 ms
+[EPD] Parcial: 4 linha(s) mudada(s), linhas 1 a 17, 1318 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1215 ms
+[EPD] Parcial: 6 linha(s) mudada(s), linhas 1 a 6, 1248 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 1 a 2, 1226 ms
+[EPD] Parcial: 5 linha(s) mudada(s), linhas 1 a 5, 1252 ms
+[EPD] Parcial: 5 linha(s) mudada(s), linhas 1 a 5, 1241 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 1 a 2, 1229 ms
+[EPD] Parcial: 6 linha(s) mudada(s), linhas 1 a 6, 1262 ms
+[EPD] Parcial: 6 linha(s) mudada(s), linhas 1 a 6, 1247 ms
+[EPD] Parcial: 2 linha(s) mudada(s), linhas 1 a 2, 1226 ms
+[EPD] Parcial: 5 linha(s) mudada(s), linhas 1 a 5, 1251 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 1217 ms
+[EPD] Completa: 1908 ms
+[EPD] Completa: 1931 ms
+[EPD] Completa: 1918 ms
+[BAT] 4.25 V
+[EPD] Completa: 1913 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 1222 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 5, 1251 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 5, 1251 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 1222 ms
+[EPD] Parcial: 6 linha(s) mudada(s), linhas 1 a 6, 1254 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 2 a 4, 1228 ms
+[EPD] Parcial: 4 linha(s) mudada(s), linhas 1 a 6, 1262 ms
+[BAT] 4.25 V
+[EPD] Completa: 1917 ms
+[BAT] 4.24 V

@@ -620,3 +620,20 @@ Respostas começam com [OK] ou [ERRO] e aparecem no rodapé da tela.
 [EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
 [OK] Tarefa #4 criada.
 [EPD] Completa: 1941 ms
+RAGE] LittleFS montado com sucesso.
+[TASK] 4 tarefas carregadas.
+[NOTE] 5 notas carregadas.
+[EVENT] 4 eventos carregados.
+
+Tarefas: 4 | Notas: 5 | Eventos: 4
+Digite help para ver as teclas e os comandos.
+[BAT] 4.25 V
+[EPD] Completa: 1937 ms
+[BAT] 4.25 V
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1214 ms
+[EPD] Completa: 1937 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Completa: 1906 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1214 ms
+[EPD] Completa: 1936 ms

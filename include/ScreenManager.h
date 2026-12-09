@@ -229,15 +229,24 @@ private:
     Change move(int delta, bool wrap) {
         if (current == READ_NOTE) {  // nota com itens marcáveis: cursor por linha
             std::vector<NoteView::Line> lines = noteLines();
-            if (NoteView::interactive(lines)) {
+            if (NoteView::interactive(lines)) {  // anda por item: um item de várias linhas é uma parada (spec 07)
                 int n = (int)lines.size();
-                int s = sel[READ_NOTE] + delta;
-                if (wrap && s >= n) s = 0;
-                s = std::max(0, std::min(n - 1, s));
-                if (s == sel[READ_NOTE]) return NO_CHANGE;
+                int s = sel[READ_NOTE];
+                if (delta > 0) {
+                    int next = NoteView::unitEnd(lines, s) + 1;
+                    if (next >= n) {
+                        if (!wrap) return NO_CHANGE;
+                        next = 0;
+                    }
+                    s = next;
+                } else {
+                    if (s == 0) return NO_CHANGE;
+                    s = NoteView::unitStart(lines, s - 1);
+                }
                 sel[READ_NOTE] = s;
+                int end = NoteView::unitEnd(lines, s);
+                if (end >= top[READ_NOTE] + Screen::CONTENT_ROWS) top[READ_NOTE] = end - Screen::CONTENT_ROWS + 1;
                 if (s < top[READ_NOTE]) top[READ_NOTE] = s;
-                if (s >= top[READ_NOTE] + Screen::CONTENT_ROWS) top[READ_NOTE] = s - Screen::CONTENT_ROWS + 1;
                 return NAV;
             }
         }
@@ -714,8 +723,7 @@ private:
                 if (!t) break;
                 std::vector<Row> lines = taskLines(*t);
                 lines[0].selected = isSel;
-                s.content(r++) = lines[0];
-                if (lines.size() > 1) s.content(r++) = lines[1];
+                for (size_t k = 0; k < lines.size(); k++) s.content(r++) = lines[k];
                 break;
             }
             case ITEM_EVENT: {

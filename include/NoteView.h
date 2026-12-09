@@ -193,16 +193,16 @@ inline std::vector<TaskRef> taskRefs(const std::string &arg, const TaskManager &
     return ids;
 }
 
-// Item marcável em até 2 linhas: prefixo + título quebrado, a segunda linha cortada com "..."
+// Item marcável: prefixo + texto inteiro (as linhas seguintes usam a largura toda)
 inline void pushItem(std::vector<Line> &out, const TextMeasurer &m, const std::string &prefix, const std::string &text,
                      Action a, uint32_t ref) {
     std::vector<std::string> w = TextLayout::wrap(m, text, Screen::CONTENT_TEXT_W - m.width(prefix));
     out.push_back(Line(prefix + (w.empty() ? std::string() : w[0]), RowStyle::NORMAL, a, ref));
-    if (w.size() > 1) {
-        std::string rest = w[1];
-        for (size_t i = 2; i < w.size(); i++) rest += " " + w[i];
-        out.push_back(Line(TextLayout::fit(m, rest, Screen::CONTENT_TEXT_W), RowStyle::NORMAL, a, ref));
-    }
+    std::string rest;
+    for (size_t i = 1; i < w.size(); i++) rest += (i > 1 ? " " : "") + w[i];
+    if (rest.empty()) return;
+    std::vector<std::string> more = TextLayout::wrap(m, rest, Screen::CONTENT_TEXT_W);
+    for (size_t i = 0; i < more.size(); i++) out.push_back(Line(more[i], RowStyle::NORMAL, a, ref));
 }
 
 // flipped: índices de itens da checklist marcados/desmarcados na memória (invertem o estado do texto)
@@ -241,6 +241,17 @@ inline std::vector<Line> layout(const std::string &content, const TextMeasurer &
         }
     }
     return out;
+}
+
+// Linhas do mesmo item (tarefa ou checklist de várias linhas); texto comum: cada linha é um item
+inline bool sameUnit(const Line &a, const Line &b) { return a.action != NONE && a.action == b.action && a.ref == b.ref; }
+inline int unitStart(const std::vector<Line> &l, int i) {
+    while (i > 0 && sameUnit(l[i - 1], l[i])) i--;
+    return i;
+}
+inline int unitEnd(const std::vector<Line> &l, int i) {
+    while (i + 1 < (int)l.size() && sameUnit(l[i], l[i + 1])) i++;
+    return i;
 }
 
 inline bool interactive(const std::vector<Line> &lines) {

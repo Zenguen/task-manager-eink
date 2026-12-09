@@ -8,6 +8,7 @@
 #include "TaskManager.h"
 #include "NoteManager.h"
 #include "EventManager.h"
+#include "DateParser.h"
 #include "HelpText.h"
 
 // Interpreta os comandos de dados (C++ puro). A navegação (next, page, abrir...) fica no ScreenManager.
@@ -96,9 +97,25 @@ private:
         return out.isValid();  // calendário real: rejeita 31/04, 29/02 fora de ano bissexto
     }
 
-    // Aniversários são guardados no ano 2000 (bissexto), então 02-29 é aceito
-    static bool parseMonthDay(const std::string &s, int &m, int &d) {
-        return sscanf(s.c_str(), "%d-%d", &m, &d) == 2 && SimpleDate(2000, m, d).isValid();
+    static Result badDate() { return err("Data invalida. Veja help."); }
+
+    // Atalhos de data (spec 08). Aniversários guardam só mês e dia, no ano 2000 (bissexto, aceita 29/02).
+    bool parseDate(const std::string &s, bool annual, SimpleDate &out) const {
+        if (!DateParser::parse(s, today(), out)) return false;
+        if (annual) out = SimpleDate(2000, out.month, out.day);
+        return true;
+    }
+
+    // "[OK] Evento #7 criado: sex 11/12/2026" / "[OK] Aniversario #8 criado: 15/03"
+    static Result dated(const char *kind, unsigned id, const char *verb, const SimpleDate &d, bool annual) {
+        static const char *wd[] = {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"};
+        char buf[80];
+        if (annual)
+            snprintf(buf, sizeof(buf), "[OK] %s #%u %s: %02d/%02d", kind, id, verb, d.day, d.month);
+        else
+            snprintf(buf, sizeof(buf), "[OK] %s #%u %s: %s %02d/%02d/%04d", kind, id, verb, wd[d.weekday()], d.day,
+                     d.month, d.year);
+        return Result(true, buf);
     }
 
     // "<id> resto" -> (id, resto)
@@ -226,13 +243,15 @@ private:
         // Eventos
         if (startsWith(cmd, "add-event", arg)) {
             SimpleDate date;
-            if (!splitPipe(arg, a, b) || !parseFullDate(b, date)) return err("Use: add-event <titulo> | AAAA-MM-DD");
-            return ok("Evento #%u criado.", events.addEvent(a, date));
+            if (!splitPipe(arg, a, b)) return err("Use: add-event <titulo> | <data>");
+            if (!parseDate(b, false, date)) return badDate();
+            return dated("Evento", events.addEvent(a, date), "criado", date, false);
         }
         if (startsWith(cmd, "add-bday", arg)) {
-            int m, d;
-            if (!splitPipe(arg, a, b) || !parseMonthDay(b, m, d)) return err("Use: add-bday <titulo> | MM-DD");
-            return ok("Aniversario #%u criado.", events.addEvent(a, SimpleDate(2000, m, d), true));
+            SimpleDate date;
+            if (!splitPipe(arg, a, b)) return err("Use: add-bday <titulo> | <data>");
+            if (!parseDate(b, true, date)) return badDate();
+            return dated("Aniversario", events.addEvent(a, date, true), "criado", date, true);
         }
         if (startsWith(cmd, "edit-event", arg)) {
             bool pipe;
@@ -244,17 +263,10 @@ private:
             splitEdit(rest, a, b, pipe);
             if (a.empty() && b.empty()) return err("Nada para mudar.");
             SimpleDate date = e->targetDate;
-            if (!b.empty()) {
-                int m, d;
-                if (e->annual) {
-                    if (!parseMonthDay(b, m, d)) return err("Aniversario usa MM-DD.");
-                    date = SimpleDate(2000, m, d);
-                } else if (!parseFullDate(b, date)) {
-                    return err("Use: edit-event <id> <titulo> | AAAA-MM-DD");
-                }
-            }
+            if (!b.empty() && !parseDate(b, e->annual, date)) return badDate();
             bool annual = e->annual;
             events.updateEvent(id, a.empty() ? e->title : a, date);
+            if (!b.empty()) return dated(annual ? "Aniversario" : "Evento", id, "editado", date, annual);
             return ok(annual ? "Aniversario #%u editado." : "Evento #%u editado.", id);
         }
         if (startsWith(cmd, "del-event", arg)) {

@@ -23,11 +23,11 @@ for m in re.finditer(r'Section \w+ = \{"([^"]+)", \{(.*?)\}\};', src, re.S):
     entries=re.findall(r'\{"([^"]*)", "([^"]*)"\}', m.group(2))
     sections.append((m.group(1), entries))
 order=[t for t in re.findall(r's\.push_back\((\w+)\);', src)]
-assert len(sections)==len(order)==7, (len(sections), order)
+assert len(sections)==len(order)==8, (len(sections), order)
 
 INK=colors.HexColor('#1f2328'); MUTED=colors.HexColor('#57606a'); RULE=colors.HexColor('#d0d7de'); BAND=colors.HexColor('#f3f4f6'); ACC=colors.HexColor('#0b5394')
-st_cmd=ParagraphStyle('c', fontName='Mono', fontSize=8.4, leading=10.6, textColor=INK)
-st_txt=ParagraphStyle('t', fontName='Sans', fontSize=8.4, leading=10.6, textColor=INK)
+st_cmd=ParagraphStyle('c', fontName='Mono', fontSize=8.1, leading=10.2, textColor=INK)
+st_txt=ParagraphStyle('t', fontName='Sans', fontSize=8.1, leading=10.2, textColor=INK)
 st_h=ParagraphStyle('h', fontName='SansB', fontSize=11.5, leading=14, textColor=ACC, spaceBefore=0, spaceAfter=2)
 st_note=ParagraphStyle('n', fontName='Sans', fontSize=8.6, leading=11.4, textColor=MUTED)
 
@@ -46,7 +46,7 @@ def section(title, entries):
     t.setStyle(TableStyle([
         ('VALIGN',(0,0),(-1,-1),'TOP'),
         ('LEFTPADDING',(0,0),(-1,-1),3),('RIGHTPADDING',(0,0),(-1,-1),3),
-        ('TOPPADDING',(0,0),(-1,-1),3),('BOTTOMPADDING',(0,0),(-1,-1),3),
+        ('TOPPADDING',(0,0),(-1,-1),2.5),('BOTTOMPADDING',(0,0),(-1,-1),2.5),
         ('ROWBACKGROUNDS',(0,0),(-1,-1),[colors.white, BAND]),
         ('LINEBELOW',(0,-1),(-1,-1),0.5,RULE),
     ]))
@@ -54,15 +54,15 @@ def section(title, entries):
 
 by_title=dict(sections)
 titles=[s[0] for s in sections]
-left=[titles[0], titles[1], titles[2], titles[5]]
-right=[titles[3], titles[4], titles[6]]
+# Teclas, Tarefas, Eventos, Datas, Notas, Editar, Navegação, Sistema
+left=[titles[0], titles[1], titles[2], titles[3]]
+right=[titles[4], titles[5], titles[6], titles[7]]
 
 extra_title='Exemplos'
 examples=[
  ('add-task Pagar luz @casa','tarefa com contexto @casa'),
- ('add-event Prova | 2027-03-15','evento com data'),
- ('edit-task 3 Pagar água','renomeia a tarefa #3'),
- ('edit-note 4 | texto novo','muda só o texto da nota #4'),
+ ('add-event Prova | sex','evento na próxima sexta'),
+ ('add-bday Ana | 15/03','aniversário'),
  ('add-note Feira | - [ ] leite - [ ] pão','nota com checklist'),
  ('add-note Hoje | {{tasks:@casa}}','nota com as tarefas @casa'),
  ('edit (Enter)','traz o texto do item para corrigir'),
@@ -72,7 +72,7 @@ story=[]
 for t in left: story.append(section(t, by_title[t]))
 story.append(Paragraph('Os números <font name="Mono">#3</font> que aparecem na tela são os ids. '
   'Respostas começam com <font name="Mono">[OK]</font> ou <font name="Mono">[ERRO]</font> e aparecem no rodapé. '
-  'Em <font name="Mono">edit-event</font>, a data segue o tipo: AAAA-MM-DD para evento, MM-DD para aniversário. '
+  'A resposta de evento mostra a data entendida, para conferir o atalho. '
   'Lado vazio do <font name="Mono">|</font> mantém o valor (em nota, texto vazio apaga o texto).', st_note))
 story.append(FrameBreak())
 for t in right: story.append(section(t, by_title[t]))

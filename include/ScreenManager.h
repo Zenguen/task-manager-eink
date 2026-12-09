@@ -495,8 +495,8 @@ private:
         }
         const Event *e = findEvent(it.id);
         char buf[16];
-        if (e->annual) snprintf(buf, sizeof(buf), "%02d-%02d", e->targetDate.month, e->targetDate.day);
-        else snprintf(buf, sizeof(buf), "%04d-%02d-%02d", e->targetDate.year, e->targetDate.month, e->targetDate.day);
+        if (e->annual) snprintf(buf, sizeof(buf), "%02d/%02d", e->targetDate.day, e->targetDate.month);
+        else snprintf(buf, sizeof(buf), "%02d/%02d/%04d", e->targetDate.day, e->targetDate.month, e->targetDate.year);
         return e->title + " | " + buf;
     }
 

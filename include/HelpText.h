@@ -38,11 +38,18 @@ inline const std::vector<Section> &sections() {
         {"contexto <@tag|todos>", "filtra a lista por contexto"},
     }};
     Section events = {"Eventos e aniversários", {
-        {"add-event <título> | AAAA-MM-DD", "novo evento"},
-        {"add-bday <nome> | MM-DD", "aniversário, repete todo ano"},
+        {"add-event <título> | <data>", "novo evento (datas abaixo)"},
+        {"add-bday <nome> | <data>", "aniversário: usa dia e mês, todo ano"},
         {"edit-event <id> <título> | <data>", "troca título e/ou data (vazio mantém)"},
         {"del-event <id>", "apaga o evento"},
         {"filtro todos|eventos|aniversarios", "filtra a lista"},
+    }};
+    Section dates = {"Datas", {
+        {"hoje | amanha | depois", "hoje, amanhã, depois de amanhã"},
+        {"seg ter qua qui sex sab dom", "o próximo (hoje não conta)"},
+        {"+3  +2s  +1m  +1a", "daqui a 3 dias, 2 semanas, 1 mês, 1 ano"},
+        {"15/03", "próximo 15/03 (este ano ou o que vem)"},
+        {"15/03/2027 | 2027-03-15", "data exata"},
     }};
     Section notes = {"Notas", {
         {"add-note <título> | <texto>", "nova nota"},
@@ -76,6 +83,7 @@ inline const std::vector<Section> &sections() {
     s.push_back(keys);
     s.push_back(tasks);
     s.push_back(events);
+    s.push_back(dates);
     s.push_back(notes);
     s.push_back(edit);
     s.push_back(nav);

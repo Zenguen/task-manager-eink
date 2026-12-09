@@ -14,13 +14,13 @@ Hoje só dá para criar e apagar tarefas, notas e eventos. Esta spec define como
 | `edit-note <id> <título>` | Troca só o título. |
 | `edit-note <id> <título> \| <texto>` | Troca título e texto. Título vazio mantém o título; texto vazio **apaga** o texto (por exemplo, `edit-note 3 \| texto novo` troca só o texto). |
 | `edit-event <id> <título>` | Troca só o título. |
-| `edit-event <id> <título> \| <data>` | Troca título e data. Título vazio mantém o título; data vazia mantém a data. A data segue o tipo do item: `AAAA-MM-DD` para evento, `MM-DD` para aniversário. Um evento não vira aniversário (nem o contrário): para isso, apague e crie de novo. |
+| `edit-event <id> <título> \| <data>` | Troca título e data. Título vazio mantém o título; data vazia mantém a data. A data aceita os atalhos da spec 08 (`sex`, `+3d`, `15/03`...); aniversário guarda só mês e dia. Um evento não vira aniversário (nem o contrário): para isso, apague e crie de novo. |
 
 Respostas:
 
 - `[OK] Tarefa #3 editada.`, `[OK] Nota #3 editada.`, `[OK] Evento #3 editado.`
 - `[ERRO] Use: edit-task <id> <titulo>` (e equivalentes) quando faltar algo ou a data for inválida;
-- `[ERRO] Aniversario usa MM-DD.` quando um aniversário recebe data com ano;
+- `[ERRO] Data invalida. Veja help.` quando a data não é reconhecida (spec 08; antes, aniversário recusava data com ano);
 - `[ERRO] Tarefa nao encontrada.` (e equivalentes) quando o id não existe;
 - `[ERRO] Nada para mudar.` quando título e data/texto vêm vazios no mesmo comando (`edit-event 3 |`).
 
@@ -33,7 +33,7 @@ Com o teclado na mão, digitar o id é chato. Então:
 - **`edit` sozinho** (Enter): põe na linha de comando o texto atual do item, já com o prefixo, para corrigir com o Backspace e confirmar com Enter:
   - tarefa: `edit <título>`
   - nota: `edit <título> | <texto>`
-  - evento: `edit <título> | AAAA-MM-DD`; aniversário: `edit <título> | MM-DD`
+  - evento: `edit <título> | DD/MM/AAAA`; aniversário: `edit <título> | DD/MM` (spec 08; antes era `AAAA-MM-DD`/`MM-DD`)
 - **`edit <texto>`**: aplica ao item sob o cursor, com as mesmas regras de `edit-task`, `edit-note` e `edit-event`. Por baixo, vira `edit-task <id> <texto>` (ou `edit-note`/`edit-event`) e passa pelo `CommandProcessor`.
 
 O item é o que está sob o cursor em Tarefas, Eventos ou Notas, ou a nota aberta em Ler nota. Em outra tela, ou com o cursor numa linha de filtro, responde `[ERRO] Nenhum item no cursor.`

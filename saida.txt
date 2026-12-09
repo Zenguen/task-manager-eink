@@ -510,3 +510,113 @@ Respostas começam com [OK] ou [ERRO] e aparecem no rodapé da tela.
 [EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
 [EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
 [EPD] Completa: 1908 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[ERRO] Comando nao reconhecido. Digite help.
+[EPD] Completa: 1936 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1220 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1220 ms
+[OK] Evento #3 criado: sex 11/12/2026
+[EPD] Completa: 1942 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Completa: 1939 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[OK] Evento #4 criado: ter 08/12/2026
+[EPD] Completa: 1940 ms
+[BAT] 4.24 V
+[BAT] 4.25 V
+[BAT] 4.25 V
+[BAT] 4.25 V
+[EPD] Completa: 1918 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 4 ciclos, 1818 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[OK] Tarefa #1: prioridade baixa.
+[EPD] Completa: 1923 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
+[EPD] Completa: 1918 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[OK] Tarefa #2: prioridade alta.
+[EPD] Completa: 1923 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Completa: 1918 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 7 a 7, 4 ciclos, 1813 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 7 a 7, 4 ciclos, 1813 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[OK] Tarefa #3: prioridade normal.
+[EPD] Completa: 1923 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
+[EPD] Completa: 1918 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 7 a 7, 4 ciclos, 1813 ms
+[EPD] Completa: 1931 ms
+[EPD] Completa: 1908 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 3, 4 ciclos, 1816 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 5, 4 ciclos, 1841 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 6, 4 ciclos, 1849 ms
+[EPD] Parcial: 3 linha(s) mudada(s), linhas 1 a 6, 4 ciclos, 1849 ms
+[EPD] Completa: 1915 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1216 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1217 ms
+[EPD] Completa: 1908 ms
+[EPD] Completa: 1918 ms
+[EPD] Completa: 1935 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1215 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1219 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[EPD] Parcial: 1 linha(s) mudada(s), linhas 17 a 17, 2 ciclos, 1218 ms
+[OK] Tarefa #4 criada.
+[EPD] Completa: 1941 ms

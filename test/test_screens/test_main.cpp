@@ -803,28 +803,6 @@ void test_nota_cursor_por_item() {
     TEST_ASSERT_TRUE(f.sm.build().content(0).selected);
 }
 
-void test_atualizacao_so_do_cursor() {
-    Fixture f;
-    f.tasks.addTask("a");
-    f.tasks.addTask("b");
-    f.key(InputType::RIGHT);
-    RefreshPolicy p;
-    TEST_ASSERT_TRUE(p.decide(f.sm.build()).full);
-    f.key(InputType::DOWN);  // cursor do filtro para "a": só o ▶ muda
-    RefreshPolicy::Decision d = p.decide(f.sm.build());
-    TEST_ASSERT_FALSE(d.full);
-    TEST_ASSERT_TRUE(d.cursorOnly);
-    TEST_ASSERT_TRUE(d.headerRight);  // "2 tarefas" -> "1 de 2"
-    TEST_ASSERT_EQUAL(2, d.rows.size());  // filtro e "a" (o cabeçalho sai da lista)
-    TEST_ASSERT_EQUAL(Screen::CONTENT_FIRST, d.rows[0]);
-    TEST_ASSERT_EQUAL(0, p.partialsSinceFull());  // não conta para a completa periódica
-    f.key(InputType::SELECT);  // marca "a": o texto muda
-    d = p.decide(f.sm.build());
-    TEST_ASSERT_FALSE(d.cursorOnly);
-    TEST_ASSERT_FALSE(d.full);
-    TEST_ASSERT_EQUAL(1, p.partialsSinceFull());
-}
-
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_cabecalho_duas_linhas);
@@ -867,7 +845,6 @@ int main() {
     RUN_TEST(test_inicio_acoes);
     RUN_TEST(test_textos_cabem_na_largura);
     RUN_TEST(test_tarefa_com_texto_inteiro);
-    RUN_TEST(test_atualizacao_so_do_cursor);
     RUN_TEST(test_nota_cursor_por_item);
     RUN_TEST(test_contexto_em_linha_propria_e_limite);
     RUN_TEST(test_rolagem_com_tarefas_de_duas_linhas);

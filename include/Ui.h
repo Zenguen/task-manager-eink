@@ -16,10 +16,14 @@
 #define PORTRAIT_ROTATION 90
 #endif
 
-// Ciclos de limpeza na atualização parcial (a completa usa os 4 da biblioteca). Menos ciclos =
-// mais rápido, mas pode deixar fantasmas. Se aparecerem, troque por 4.
+// Ciclos de limpeza na atualização parcial. Com 2 a parcial leva ~1,2 s, com 4 ~1,8 s, mas 2 deixam
+// fantasmas que se acumulam (medido na placa). Por isso: 2 só enquanto se digita (rodapé, muda a cada
+// tecla); qualquer outra mudança usa 4 e limpa o que a digitação deixou. Spec 07.
+#ifndef FAST_CLEAR_CYCLES
+#define FAST_CLEAR_CYCLES 2
+#endif
 #ifndef PARTIAL_CLEAR_CYCLES
-#define PARTIAL_CLEAR_CYCLES 2
+#define PARTIAL_CLEAR_CYCLES 4
 #endif
 
 // Largura do texto na fonte FiraSans (a única com acentos)
@@ -84,37 +88,18 @@ public:
         Serial.println("[TESTE] Fim. Risco em 1 e 2 = tela/placa. Risco so em 3 = software.");
     }
 
-    void draw(const Screen &s, const RefreshPolicy::Decision &d) {
-        if (d.full) {
-            drawFull(s);
-            lastHeaderRightW = font.width(s.rows[Screen::HEADER_2].right);
-            return;
-        }
+    // fastClear: limpeza curta (só digitação)
+    void draw(const Screen &s, const RefreshPolicy::Decision &d, bool fastClear = false) {
+        if (d.full) { drawFull(s); return; }
         if (d.rows.empty()) return;
         std::pair<int, int> span = rowSpan(d.rows);
         uint32_t t0 = millis();
-        if (d.cursorOnly) {
-            renderRows(s, span.first, span.second);
-            int hx0 = W;
-            if (d.headerRight) {  // canto direito da linha 2 do cabeçalho ("2 de 5"), do maior texto entre o velho e o novo
-                const int rw = std::max(lastHeaderRightW, font.width(s.rows[Screen::HEADER_2].right));
-                hx0 = std::max(0, (W - Screen::MARGIN - rw - 4) & ~1);
-                renderRows(s, Screen::HEADER_2, Screen::HEADER_2);
-            }
-            epd_poweron();
-            pushArea(span.first, span.second, CURSOR_X0, CURSOR_X1);
-            if (d.headerRight) pushArea(Screen::HEADER_2, Screen::HEADER_2, hx0, W);
-            epd_poweroff();
-            lastHeaderRightW = font.width(s.rows[Screen::HEADER_2].right);
-            Serial.printf("[EPD] Cursor: linhas %d a %d, %lu ms\n", span.first, span.second, (unsigned long)(millis() - t0));
-            return;
-        }
+        clearCycles = fastClear ? FAST_CLEAR_CYCLES : PARTIAL_CLEAR_CYCLES;
         epd_poweron();
         drawBand(s, span.first, span.second);
         epd_poweroff();
-        lastHeaderRightW = font.width(s.rows[Screen::HEADER_2].right);
-        Serial.printf("[EPD] Parcial: %u linha(s) mudada(s), linhas %d a %d, %lu ms\n", (unsigned)d.rows.size(),
-                      span.first, span.second, (unsigned long)(millis() - t0));
+        Serial.printf("[EPD] Parcial: %u linha(s) mudada(s), linhas %d a %d, %d ciclos, %lu ms\n", (unsigned)d.rows.size(),
+                      span.first, span.second, clearCycles, (unsigned long)(millis() - t0));
     }
 
 private:
@@ -135,7 +120,7 @@ private:
     }
 
     // ---------- Completa ----------
-    int lastHeaderRightW = 0;  // largura do "2 de 5" desenhado por último
+    int clearCycles = PARTIAL_CLEAR_CYCLES;
 
     void drawFull(const Screen &s) {
         uint32_t t0 = millis();
@@ -159,10 +144,6 @@ private:
         pushArea(first, last, 0, W);
     }
 
-    // Coluna do cursor ▶ em retrato (x), com folga; largura par
-    static const int CURSOR_X0 = Screen::MARGIN - 4;   // 16
-    static const int CURSOR_X1 = Screen::MARGIN + 20;  // 40
-
     // Desenha as linhas first..last no buffer retrato e gira para o framebuffer físico
     void renderRows(const Screen &s, int first, int last) {
         const int32_t y0 = Screen::rowTop(first), y1 = Screen::rowTop(last) + Screen::ROW_H;
@@ -177,8 +158,7 @@ private:
     }
 
     // Manda para a tela o retângulo retrato [x0, x1) x [linhas first..last].
-    // Na tela física: colunas [x, x+h) (de rowTop) e linhas físicas só do intervalo x0..x1 em retrato.
-    // As linhas físicas fora da área são puladas rápido pela biblioteca, então área estreita = rápido.
+    // (Mandar só a coluna do cursor foi testado na placa e não ficou mais rápido: 1,37 s.)
     void pushArea(int first, int last, int x0, int x1) {
         const int32_t y0 = Screen::rowTop(first), y1 = Screen::rowTop(last) + Screen::ROW_H;
         const int32_t h = y1 - y0;
@@ -197,7 +177,7 @@ private:
         area.y = py;
         area.width = h;
         area.height = ph;
-        epd_clear_area_cycles(area, PARTIAL_CLEAR_CYCLES, 50);
+        epd_clear_area_cycles(area, clearCycles, 50);
         epd_draw_grayscale_image(area, part);
     }
 

@@ -62,9 +62,8 @@ extra_title='Exemplos'
 examples=[
  ('add-task Pagar luz @casa','tarefa com contexto @casa'),
  ('add-event Prova | sex','evento na próxima sexta'),
- ('add-bday Ana | 15/03','aniversário'),
  ('add-note Feira | - [ ] leite - [ ] pão','nota com checklist'),
- ('add-note Hoje | {{tasks:@casa}}','nota com as tarefas @casa'),
+ ('/luz','busca luz em tudo'),
  ('edit (Enter)','traz o texto do item para corrigir'),
 ]
 

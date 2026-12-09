@@ -934,6 +934,100 @@ void test_prioridade_em_tasks_contexto() {
     TEST_ASSERT_EQUAL_STRING("[  ] #1 x", l[0].text.c_str());
 }
 
+// ---------- Spec 10: busca ----------
+void test_busca_tela() {
+    Fixture f;
+    f.tasks.addTask("Pagar luz @casa");
+    f.tasks.addTask("Ler livro");
+    f.tasks.addTask("Trocar lâmpada da luz", Priority::PRIORITY_HIGH);
+    f.events.addEvent("Conta de luz vence", SimpleDate(2026, 12, 9));
+    f.notes.addNote("Contas", "mensais\nluz, agua e internet");
+    f.notes.addNote("Luz da sala", "");
+    f.key(InputType::RIGHT);  // Tarefas
+    TEST_ASSERT_EQUAL(ScreenManager::NAV, f.type("busca LUZ\n"));
+    TEST_ASSERT_EQUAL(ScreenManager::SEARCH, f.sm.state());
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("Busca: LUZ", s.rows[Screen::HEADER_2].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("5 resultados", s.rows[Screen::HEADER_2].right.c_str());
+    TEST_ASSERT_EQUAL_STRING("#3 [  ] ! Trocar lâmpada da luz", s.content(0).left.c_str());  // alta primeiro
+    TEST_ASSERT_TRUE(s.content(0).selected);
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] Pagar luz", s.content(1).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("#1  Conta de luz vence", s.content(2).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("amanhã", s.content(2).right.c_str());
+    TEST_ASSERT_EQUAL_STRING("#1  Contas", s.content(4).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("      luz, agua e internet", s.content(5).left.c_str());  // linha com a palavra
+    TEST_ASSERT_TRUE(s.content(5).style == RowStyle::MUTED);
+    TEST_ASSERT_EQUAL_STRING("#2  Luz da sala", s.content(6).left.c_str());  // sem texto: 1 linha
+    TEST_ASSERT_EQUAL_STRING("", s.content(7).left.c_str());
+    f.key(InputType::DOWN);
+    TEST_ASSERT_EQUAL_STRING("2 de 5", f.sm.build().rows[Screen::HEADER_2].right.c_str());
+    TEST_ASSERT_EQUAL(ScreenManager::NO_CHANGE, f.key(InputType::RIGHT));  // setas laterais não saem
+    // Enter na tarefa: marca e continua na busca
+    f.key(InputType::SELECT);
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[0].completed);
+    TEST_ASSERT_EQUAL(ScreenManager::SEARCH, f.sm.state());
+    TEST_ASSERT_EQUAL_STRING("#1 [x] Pagar luz", f.sm.build().content(1).left.c_str());  // concluídas no fim das tarefas
+    TEST_ASSERT_TRUE(f.sm.build().content(1).selected);
+    // Esc volta para Tarefas
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::TASKS, f.sm.state());
+}
+
+void test_busca_abre_nota_e_evento() {
+    Fixture f;
+    f.events.addEvent("Prova", SimpleDate(2026, 12, 20));
+    f.notes.addNote("Ideias", "comprar encoder");
+    f.type("/encoder\n");
+    TEST_ASSERT_EQUAL(ScreenManager::SEARCH, f.sm.state());
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL(ScreenManager::READ_NOTE, f.sm.state());
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::SEARCH, f.sm.state());  // nota volta para a busca
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::HOME, f.sm.state());
+    f.type("busca prova\n");
+    f.key(InputType::SELECT);
+    TEST_ASSERT_EQUAL(ScreenManager::EVENTS, f.sm.state());
+    TEST_ASSERT_EQUAL_STRING("#1  Prova", f.sm.build().content(1).left.c_str());
+    TEST_ASSERT_TRUE(f.sm.build().content(1).selected);
+}
+
+void test_busca_parecidos_e_vazia() {
+    Fixture f;
+    f.tasks.addTask("Revisar relatório");
+    f.type("busca relatoro\n");
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("1 parecido", s.rows[Screen::HEADER_2].right.c_str());
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] Revisar relatório", s.content(0).left.c_str());
+    f.type("busca xyz\n");
+    s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("Nada encontrado.", s.content(0).left.c_str());
+    TEST_ASSERT_EQUAL_STRING("", s.rows[Screen::HEADER_2].right.c_str());
+    f.key(InputType::BACK);
+    TEST_ASSERT_EQUAL(ScreenManager::HOME, f.sm.state());  // trocar a busca mantém a volta
+    f.type("busca\n");
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: busca <texto>", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    TEST_ASSERT_EQUAL(ScreenManager::HOME, f.sm.state());
+}
+
+void test_busca_comandos_no_cursor() {
+    Fixture f;
+    f.tasks.addTask("a luz");
+    f.tasks.addTask("b luz");
+    f.type("/luz\n");
+    f.key(InputType::DOWN);
+    f.type("prio alta\n");
+    TEST_ASSERT_TRUE(f.tasks.getTasks()[1].priority == Priority::PRIORITY_HIGH);
+    Screen s = f.sm.build();
+    TEST_ASSERT_EQUAL_STRING("#2 [  ] ! b luz", s.content(0).left.c_str());  // subiu, cursor junto
+    TEST_ASSERT_TRUE(s.content(0).selected);
+    f.type("edit b lampada\n");
+    TEST_ASSERT_EQUAL_STRING("b lampada", f.tasks.getTasks()[1].title.c_str());
+    s = f.sm.build();  // saiu da busca: cursor vai para o que sobrou
+    TEST_ASSERT_EQUAL_STRING("#1 [  ] a luz", s.content(0).left.c_str());
+    TEST_ASSERT_TRUE(s.content(0).selected);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_cabecalho_duas_linhas);
@@ -987,5 +1081,9 @@ int main() {
     RUN_TEST(test_prioridade_ordem_e_marca);
     RUN_TEST(test_prioridade_no_cursor);
     RUN_TEST(test_prioridade_em_tasks_contexto);
+    RUN_TEST(test_busca_tela);
+    RUN_TEST(test_busca_abre_nota_e_evento);
+    RUN_TEST(test_busca_parecidos_e_vazia);
+    RUN_TEST(test_busca_comandos_no_cursor);
     return UNITY_END();
 }

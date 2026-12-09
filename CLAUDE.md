@@ -25,7 +25,7 @@ Assistente pessoal (tarefas, notas e eventos/aniversários) num e-paper **LilyGo
 7. **Datas:** `SimpleDate` usa o calendário real (`toTotalDays()` = dias desde 1970-01-01). Aniversários (`annual=true`) são guardados com ano 2000 e só usam mês e dia; 29/02 cai em 28/02 nos anos não bissextos (`EventManager::nextOccurrence`).
 8. **Sem rede.** O RTC é acertado com `__DATE__`/`__TIME__` da compilação se o ano lido for menor que 2025. Também dá para acertar a data com `set-now`.
 9. **A LilyGo-EPD47 está fixada num commit** do branch `esp32s3` (o padrão do repositório dela, não o `master`). Para atualizar, troque o hash em `platformio.ini` e teste na placa.
-10. **Lógica de negócio sem Arduino:** `*Manager.h`, `Event.h`, `IStorage.h`, `NoteView.h`, `TaskView.h`, `InputService.h`, `Screen.h`, `ScreenManager.h`, `CommandProcessor.h`, `DateParser.h`, `HelpText.h`, `TextLayout.h` e `Log.h` não podem incluir `Arduino.h` direto (use `LOGF`), senão param de compilar no env `desktop`.
+10. **Lógica de negócio sem Arduino:** `*Manager.h`, `Event.h`, `IStorage.h`, `NoteView.h`, `TaskView.h`, `InputService.h`, `Screen.h`, `ScreenManager.h`, `CommandProcessor.h`, `DateParser.h`, `Search.h`, `HelpText.h`, `TextLayout.h` e `Log.h` não podem incluir `Arduino.h` direto (use `LOGF`), senão param de compilar no env `desktop`.
 
 ## Build e gravação
 
@@ -49,13 +49,14 @@ Os headers são *header-only* e só são incluídos por `main.cpp`. As fontes da
 | Arquivo | Papel |
 |---|---|
 | `src/main.cpp` | Liga as partes: setup, botão (Button2), entrada do Serial, atrasos de redesenho, relógio (1 s) e bateria (5 min) |
-| `include/ScreenManager.h` | Máquina de estados (Início, Tarefas, Eventos, Notas, Ler nota, Ajuda), cursores, filtros, linha de comando. Monta a `Screen`. C++ puro |
+| `include/ScreenManager.h` | Máquina de estados (Início, Tarefas, Eventos, Notas, Ler nota, Ajuda, Busca), cursores, filtros, linha de comando. Monta a `Screen`. C++ puro |
 | `include/Screen.h` | `Screen` (18 linhas de texto), `diffRows`, `RefreshPolicy`, `rowSpan`. C++ puro |
 | `include/NoteView.h` | Composição da nota em Ler nota: checklists voláteis, `{{evento:N}}`, `{{tasks:...}}`. C++ puro |
 | `include/TaskView.h` | Linhas de uma tarefa: título sem `@contexto` à esquerda, contextos em cinza à direita. C++ puro |
 | `include/TextLayout.h` | `TextMeasurer`, corte com "..." e quebra de linha respeitando UTF-8. C++ puro |
 | `include/HelpText.h` | Conteúdo da ajuda (tela e Serial) num lugar só. Comando novo? Acrescente aqui |
 | `include/CommandProcessor.h` | Comandos de dados (add/del/toggle/set-now/clear). Resposta vai para o rodapé e para o Serial. C++ puro |
+| `include/Search.h` | Busca: palavras sem acento, `matches` exato ou com 1 erro (spec 10). C++ puro |
 | `include/DateParser.h` | Atalhos de data (`hoje`, `sex`, `+3d`, `15/03`...) resolvidos a partir de hoje (spec 08). C++ puro |
 | `include/Ui.h` | `Renderer`: desenha a `Screen` girada para retrato, completa ou parcial. `FontMeasurer` (FiraSans) |
 | `include/Battery.h` | Bateria pelo ADC (GPIO14), como no exemplo da LilyGo. Ainda não validado |
@@ -85,7 +86,7 @@ Arquivos `/tasks.json`, `/notes.json` e `/events.json`, cada um com um array JSO
 
 ## Comportamento atual (base para as specs)
 
-Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda). Início como resumo do dia (Hoje, Próximos, Tarefas, Notas; marcar tarefa e abrir evento direto dali): `docs/specs/04-inicio-resumo-do-dia.md`. Contexto `@tag` mostrado à direita do título e `nota` a partir de evento: `docs/specs/06-contexto-e-nota-de-evento.md`. Tarefa com o texto inteiro (contexto na última linha), cursor por item nas notas e ciclos de limpeza da parcial: `docs/specs/07-tarefa-inteira-e-cursor.md`. Shortcodes e checklists nas notas (`- [ ] item` numa linha só, `{{evento:N}}`, `{{tasks:3,5}}` / `{{tasks:@casa}}`; o texto salvo nunca muda): `docs/specs/05-shortcodes-e-checklists.md`. Atalhos de data em eventos e aniversários: `docs/specs/08-atalhos-de-data.md`. Prioridade de tarefas (`!` alta, cinza baixa, pendentes ordenadas por prioridade): `docs/specs/09-prioridade-de-tarefas.md`.
+Telas, navegação, layout e atualização da tela: `docs/specs/01-telas-e-entrada.md`. Entrada pelo Serial (modo híbrido): `docs/specs/00-fundacao.md`. Edição de itens: `docs/specs/03-edicao-de-itens.md` (a 02 fica para os drivers do teclado e da roda). Início como resumo do dia (Hoje, Próximos, Tarefas, Notas; marcar tarefa e abrir evento direto dali): `docs/specs/04-inicio-resumo-do-dia.md`. Contexto `@tag` mostrado à direita do título e `nota` a partir de evento: `docs/specs/06-contexto-e-nota-de-evento.md`. Tarefa com o texto inteiro (contexto na última linha), cursor por item nas notas e ciclos de limpeza da parcial: `docs/specs/07-tarefa-inteira-e-cursor.md`. Shortcodes e checklists nas notas (`- [ ] item` numa linha só, `{{evento:N}}`, `{{tasks:3,5}}` / `{{tasks:@casa}}`; o texto salvo nunca muda): `docs/specs/05-shortcodes-e-checklists.md`. Atalhos de data em eventos e aniversários: `docs/specs/08-atalhos-de-data.md`. Prioridade de tarefas (`!` alta, cinza baixa, pendentes ordenadas por prioridade): `docs/specs/09-prioridade-de-tarefas.md`. Busca (`busca <texto>` ou `/<texto>`, sem acento, todas as palavras, parecidos com 1 erro): `docs/specs/10-busca.md`.
 
 Resumo da entrada:
 
@@ -116,6 +117,7 @@ edit [texto]                                     item do cursor; sem texto, põe
 nota [texto]                                     evento do cursor: cria nota com {{evento:N}} e abre
 set-now AAAA-MM-DD                               (troca só a data do RTC)
 clear-tasks | clear-notes | clear-events | clear-all   -> pede "sim" no comando seguinte
+busca <texto> | /<texto>                         tela Busca: Enter marca/abre, Esc volta
 next | prev | ok | voltar | page [1-4] | abrir <id> | refresh | teste-tela
 filtro todos|eventos|aniversarios                contexto <@tag|todos>
 ```

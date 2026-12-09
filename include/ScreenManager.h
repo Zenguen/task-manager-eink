@@ -11,6 +11,7 @@
 #include "InputService.h"
 #include "NoteManager.h"
 #include "NoteView.h"
+#include "Search.h"
 #include "Screen.h"
 #include "TaskManager.h"
 #include "TaskView.h"
@@ -21,7 +22,7 @@
 // Spec: docs/specs/01-telas-e-entrada.md
 class ScreenManager {
 public:
-    enum State { HOME, TASKS, EVENTS, NOTES, READ_NOTE, HELP, STATE_COUNT };
+    enum State { HOME, TASKS, EVENTS, NOTES, READ_NOTE, HELP, SEARCH, STATE_COUNT };
     enum EventFilter { FILTER_ALL, FILTER_EVENTS_ONLY, FILTER_BIRTHDAYS_ONLY };
 
     // O que mudou, para o main.cpp decidir quando redesenhar
@@ -85,7 +86,8 @@ public:
         case HOME:      buildHome(s); break;
         case TASKS:
         case EVENTS:
-        case NOTES:     buildList(s); break;
+        case NOTES:
+        case SEARCH:    buildList(s); break;
         case READ_NOTE: buildReadNote(s); break;
         case HELP:
             for (int r = 0; r < Screen::CONTENT_ROWS && top[HELP] + r < (int)helpRows().size(); r++)
@@ -130,6 +132,9 @@ private:
     EventFilter evFilter = FILTER_ALL;
     uint32_t openNote = 0;
     State beforeHelp = HOME;  // para onde a ajuda volta
+    std::string query;        // texto da busca (spec 10)
+    State searchBack = HOME;  // para onde a busca volta
+    State noteBack = NOTES;   // para onde Ler nota volta (Notas ou Busca)
     mutable std::vector<Row> helpCache;  // linhas da ajuda (dependem só da fonte)
     std::string lineBuf;
     std::string footerMsg;
@@ -137,11 +142,13 @@ private:
     std::string noteSnapshot;   // texto da nota quando foi aberta: se mudar, o estado volátil some
 
     // ---------- Listas ----------
-    std::vector<const Task *> visibleTasks() const {
+    std::vector<const Task *> visibleTasks() const { return orderedTasks(ctxFilter); }
+
+    std::vector<const Task *> orderedTasks(const std::string &ctx) const {
         std::vector<const Task *> out;
         for (int pass = 0; pass < 2; pass++)  // pendentes antes das concluídas
             for (const auto &t : tasks.getTasks())
-                if (t.completed == (pass == 1) && (ctxFilter.empty() || t.hasContext(ctxFilter))) out.push_back(&t);
+                if (t.completed == (pass == 1) && (ctx.empty() || t.hasContext(ctx))) out.push_back(&t);
         size_t pending = 0;
         while (pending < out.size() && !out[pending]->completed) pending++;
         std::stable_sort(out.begin(), out.begin() + pending, Task::byPriority);  // spec 09
@@ -182,9 +189,65 @@ private:
         case NOTES:
             for (const auto &n : notes.getNotes()) out.push_back(Item(ITEM_NOTE, n.id));
             break;
+        case SEARCH: {
+            bool fuzzy;
+            out = searchResults(fuzzy);
+            break;
+        }
         default: break;
         }
         return out;
+    }
+
+    // Resultados da busca: exatos; se não houver nenhum, os parecidos (spec 10)
+    std::vector<Item> searchResults(bool &fuzzy) const {
+        std::vector<Item> out;
+        std::vector<std::string> ws = Search::words(query);
+        for (int pass = 0; pass < 2 && out.empty(); pass++) {
+            fuzzy = pass == 1;
+            std::vector<const Task *> tl = orderedTasks("");
+            for (size_t i = 0; i < tl.size(); i++)
+                if (Search::matches(ws, Search::normalize(tl[i]->title), fuzzy)) out.push_back(Item(ITEM_TASK, tl[i]->id));
+            for (const auto &de : events.sortedByProximity(now.date))
+                if (Search::matches(ws, Search::normalize(de.second->title), fuzzy))
+                    out.push_back(Item(ITEM_EVENT, de.second->id));
+            for (const auto &n : notes.getNotes())
+                if (Search::matches(ws, Search::normalize(n.title + "\n" + n.content), fuzzy))
+                    out.push_back(Item(ITEM_NOTE, n.id));
+        }
+        return out;
+    }
+
+    // Linha do texto da nota que contém uma das palavras; senão, a primeira linha com texto
+    std::string noteSnippet(const Note &n) const {
+        std::vector<std::string> ws = Search::words(query);
+        std::string first;
+        size_t i = 0;
+        while (i <= n.content.size()) {
+            size_t nl = n.content.find('\n', i);
+            if (nl == std::string::npos) nl = n.content.size();
+            std::string line = CommandProcessor::trim(n.content.substr(i, nl - i));
+            if (!line.empty()) {
+                if (first.empty()) first = line;
+                std::string norm = Search::normalize(line);
+                for (size_t k = 0; k < ws.size(); k++) {
+                    std::vector<std::string> one(1, ws[k]);
+                    if (Search::matches(one, norm, true)) return line;
+                }
+            }
+            i = nl + 1;
+        }
+        return first;
+    }
+
+    Change startSearch(const std::string &q) {
+        if (q.empty()) return fail("Use: busca <texto>");
+        if (current != SEARCH && current != HELP && !(current == READ_NOTE && noteBack == SEARCH)) searchBack = current;
+        query = q;
+        sel[SEARCH] = 0;
+        top[SEARCH] = 0;
+        selKey[SEARCH] = Item();
+        return goTo(SEARCH);
     }
 
     std::vector<NoteView::Line> noteLines() const {
@@ -221,7 +284,7 @@ private:
         if (sel[st] < top[st]) top[st] = sel[st];
         for (;;) {
             int used = 0;
-            for (int i = top[st]; i <= sel[st] && i < (int)l.size(); i++) used += itemHeight(l[i]);
+            for (int i = top[st]; i <= sel[st] && i < (int)l.size(); i++) used += itemHeight(l[i], st);
             if (used <= Screen::CONTENT_ROWS || top[st] >= sel[st]) break;
             top[st]++;
         }
@@ -283,7 +346,7 @@ private:
 
     // Esquerda/direita: seção anterior/próxima (Início → Tarefas → Eventos → Notas); na nota: nota vizinha
     Change side(int delta) {
-        if (current == HELP) return NO_CHANGE;
+        if (current == HELP || current == SEARCH) return NO_CHANGE;
         if (current == READ_NOTE) {
             const std::vector<Note> &l = notes.getNotes();
             for (size_t i = 0; i < l.size(); i++) {
@@ -308,6 +371,7 @@ private:
         noteFlipped.clear();  // checklist volta ao que está no texto
         noteSnapshot = notes.getNote(id)->content;
         current = READ_NOTE;
+        noteBack = NOTES;
         // Na volta, o cursor de Notas fica nesta nota
         selKey[NOTES] = Item(ITEM_NOTE, id);
         resync(NOTES);
@@ -335,12 +399,17 @@ private:
             }
             resyncAll();
             return NAV;
-        case ITEM_EVENT:  // no Início: abre Eventos com o cursor no evento
-            if (current != HOME) return NO_CHANGE;
+        case ITEM_EVENT:  // no Início e na Busca: abre Eventos com o cursor no evento
+            if (current != HOME && current != SEARCH) return NO_CHANGE;
             evFilter = FILTER_ALL;
             selKey[EVENTS] = it;
             return goTo(EVENTS);
-        case ITEM_NOTE: return openNoteId(it.id);
+        case ITEM_NOTE: {
+            bool fromSearch = current == SEARCH;
+            Change c = openNoteId(it.id);
+            if (fromSearch) noteBack = SEARCH;
+            return c;
+        }
         default: return NO_CHANGE;
         }
     }
@@ -389,7 +458,8 @@ private:
     Change back() {
         if (!lineBuf.empty()) { lineBuf.clear(); return TYPING; }
         if (current == HELP) return goTo(beforeHelp);
-        if (current == READ_NOTE) return goTo(NOTES);
+        if (current == SEARCH) return goTo(searchBack);
+        if (current == READ_NOTE) return goTo(noteBack);
         if (current != HOME) return goTo(HOME);
         return NAV;  // o rodapé pode ter sido limpo
     }
@@ -435,6 +505,8 @@ private:
             if (CommandProcessor::startsWith(cmd, "edit", arg)) return editCurrent(arg);
             if (CommandProcessor::startsWith(cmd, "nota", arg)) return noteFromEvent(arg);
             if (CommandProcessor::startsWith(cmd, "prio", arg)) return priorityCurrent(arg);
+            if (CommandProcessor::startsWith(cmd, "busca", arg)) return startSearch(arg);
+            if (!cmd.empty() && cmd[0] == '/') return startSearch(CommandProcessor::trim(cmd.substr(1)));
             if (CommandProcessor::startsWith(cmd, "page", arg)) {
                 static const State order[] = {HOME, TASKS, EVENTS, NOTES};
                 if (arg.empty()) return side(+1);
@@ -483,7 +555,7 @@ private:
             out = Item(ITEM_NOTE, openNote);
             return true;
         }
-        if (current != HOME && current != TASKS && current != EVENTS && current != NOTES) return false;
+        if (current != HOME && current != TASKS && current != EVENTS && current != NOTES && current != SEARCH) return false;
         std::vector<Item> l = items(current);
         if (l.empty()) return false;
         out = l[sel[current]];
@@ -591,7 +663,11 @@ private:
         }
         headerRow(s.rows[Screen::HEADER_1], left, right, false);
 
-        static const char *names[] = {"Início", "Tarefas", "Eventos", "Notas", "", "Ajuda"};
+        static const char *names[] = {"Início", "Tarefas", "Eventos", "Notas", "", "Ajuda", "Busca"};
+        if (current == SEARCH) {
+            headerRow(s.rows[Screen::HEADER_2], "Busca: " + query, position(), true);
+            return;
+        }
         if (current == HELP) {
             snprintf(buf, sizeof(buf), "linha %d de %d", top[HELP] + 1, (int)helpRows().size());
             headerRow(s.rows[Screen::HEADER_2], names[HELP], buf, false);
@@ -616,11 +692,19 @@ private:
     // "2 de 5", ou a contagem quando o cursor está no filtro
     std::string position() const {
         if (current == HOME) return "";
+        char buf[32];
+        if (current == SEARCH) {
+            bool fuzzy;
+            int n = (int)searchResults(fuzzy).size();
+            if (n == 0) return "";
+            if (sel[SEARCH] == 0) return plural(n, fuzzy ? "parecido" : "resultado", fuzzy ? "parecidos" : "resultados");
+            snprintf(buf, sizeof(buf), "%d de %d", sel[SEARCH] + 1, n);
+            return buf;
+        }
         std::vector<Item> l = items(current);
         int first = (current == NOTES) ? 0 : 1;  // pula a linha de filtro
         int n = (int)l.size() - first;
         if (n <= 0) return "";
-        char buf[32];
         if (sel[current] < first) {
             const char *what = current == TASKS ? (n == 1 ? "tarefa" : "tarefas") : (n == 1 ? "evento" : "eventos");
             snprintf(buf, sizeof(buf), "%d %s", n, what);
@@ -727,7 +811,7 @@ private:
         int r = 0;
         for (int i = top[current]; i < (int)l.size(); i++) {
             const Item &it = l[i];
-            if (r + itemHeight(it) > Screen::CONTENT_ROWS) break;
+            if (r + itemHeight(it, current) > Screen::CONTENT_ROWS) break;
             bool isSel = (i == sel[current]);
             char buf[24];
             switch (it.kind) {
@@ -764,12 +848,18 @@ private:
                 if (!n) break;
                 snprintf(buf, sizeof(buf), "#%u  ", (unsigned)n->id);
                 s.content(r++) = contentRow(buf + n->title, "", isSel);
+                if (current == SEARCH && !n->content.empty())
+                    s.content(r++) = contentRow("      " + noteSnippet(*n), "", false, RowStyle::MUTED);
                 break;
             }
             default: break;
             }
         }
         // Listas vazias
+        if (current == SEARCH) {
+            if (l.empty()) s.content(0) = contentRow("Nada encontrado.", "", false, RowStyle::MUTED);
+            return;
+        }
         int dataItems = (int)l.size() - (current == NOTES ? 0 : 1);
         if (dataItems > 0 || r >= Screen::CONTENT_ROWS - 1) return;
         if (current == TASKS && tasks.count() > 0) {
@@ -830,8 +920,12 @@ private:
     }
 
     // Quantas linhas um item ocupa na lista
-    int itemHeight(const Item &it) const {
+    int itemHeight(const Item &it, State st) const {
         if (it.kind == ITEM_EVENT) return 2;
+        if (it.kind == ITEM_NOTE && st == SEARCH) {
+            const Note *n = notes.getNote(it.id);
+            return n && !n->content.empty() ? 2 : 1;
+        }
         if (it.kind == ITEM_TASK) {
             const Task *t = findTask(it.id);
             return t ? (int)taskLines(*t).size() : 1;

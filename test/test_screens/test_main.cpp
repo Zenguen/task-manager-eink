@@ -310,9 +310,9 @@ void test_faixas_de_linhas() {
 void test_comandos_de_dados_e_confirmacao() {
     Fixture f;
     f.type("add-event Prova | 2026-12-25\n");
-    TEST_ASSERT_EQUAL_STRING("[OK] Evento #1 criado.", f.sm.build().rows[Screen::FOOTER].left.c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Evento #1 criado: sex 25/12/2026", f.sm.build().rows[Screen::FOOTER].left.c_str());
     f.type("add-event X | 2027-02-29\n");
-    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: add-event", f.sm.build().rows[Screen::FOOTER].left.substr(0, 21).c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Data invalida. Veja help.", f.sm.build().rows[Screen::FOOTER].left.c_str());
     f.type("clear-all\n");
     f.type("next\n");  // não é "sim": cancela (e não navega)
     TEST_ASSERT_EQUAL(1, f.events.count());
@@ -557,20 +557,40 @@ void test_edit_event_por_id() {
     Fixture f;
     f.events.addEvent("Prova", SimpleDate(2026, 12, 20));
     f.events.addEvent("Ana", SimpleDate(2000, 5, 3), true);
-    TEST_ASSERT_EQUAL_STRING("[OK] Evento #1 editado.", run(f, "edit-event 1 | 2027-01-15").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Evento #1 editado: sex 15/01/2027", run(f, "edit-event 1 | 2027-01-15").c_str());
     const Event &e = f.events.getEvents()[0];
     TEST_ASSERT_EQUAL_STRING("Prova", e.title.c_str());
     TEST_ASSERT_TRUE(e.targetDate == SimpleDate(2027, 1, 15));
     run(f, "edit-event 1 Prova final");
     TEST_ASSERT_TRUE(f.events.getEvents()[0].targetDate == SimpleDate(2027, 1, 15));
-    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #2 editado.", run(f, "edit-event 2 Ana Maria | 02-29").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #2 editado: 29/02", run(f, "edit-event 2 Ana Maria | 02-29").c_str());
     TEST_ASSERT_TRUE(f.events.getEvents()[1].annual);
     TEST_ASSERT_TRUE(f.events.getEvents()[1].targetDate == SimpleDate(2000, 2, 29));
-    TEST_ASSERT_EQUAL_STRING("[ERRO] Aniversario usa MM-DD.",
-                             run(f, "edit-event 2 | 2027-01-01").c_str());
-    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: edit-event <id> <titulo> | AAAA-MM-DD", run(f, "edit-event 1 | 2027-02-30").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #2 editado: 01/01", run(f, "edit-event 2 | 2027-01-01").c_str());
+    TEST_ASSERT_TRUE(f.events.getEvents()[1].targetDate == SimpleDate(2000, 1, 1));  // só mês e dia
+    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #2 editado: 15/03", run(f, "edit-event 2 | 15/03").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Evento #1 editado: sex 11/12/2026", run(f, "edit-event 1 | sex").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Data invalida. Veja help.", run(f, "edit-event 1 | 2027-02-30").c_str());
     TEST_ASSERT_EQUAL_STRING("[ERRO] Nada para mudar.", run(f, "edit-event 1 |").c_str());
     TEST_ASSERT_EQUAL_STRING("[ERRO] Evento nao encontrado.", run(f, "edit-event 7 x").c_str());
+}
+
+// Spec 08: atalhos de data nos comandos (hoje no Fixture = ter 08/12/2026)
+void test_atalhos_de_data_nos_comandos() {
+    Fixture f;
+    TEST_ASSERT_EQUAL_STRING("[OK] Evento #1 criado: sex 11/12/2026", run(f, "add-event Prova | sex").c_str());
+    TEST_ASSERT_TRUE(f.events.getEvents()[0].targetDate == SimpleDate(2026, 12, 11));
+    TEST_ASSERT_EQUAL_STRING("[OK] Evento #2 criado: qua 09/12/2026", run(f, "add-event Y | Amanhã").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #3 criado: 15/03", run(f, "add-bday Ana | 15/03").c_str());
+    TEST_ASSERT_TRUE(f.events.getEvents()[2].annual);
+    TEST_ASSERT_TRUE(f.events.getEvents()[2].targetDate == SimpleDate(2000, 3, 15));
+    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #4 criado: 29/02", run(f, "add-bday Leo | 29/02").c_str());
+    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #5 criado: 15/03", run(f, "add-bday Bia | 03-15").c_str());
+    TEST_ASSERT_TRUE(f.events.getEvents()[4].targetDate == SimpleDate(2000, 3, 15));
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Data invalida. Veja help.", run(f, "add-event Z | 31/04").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: add-event <titulo> | <data>", run(f, "add-event Z").c_str());
+    TEST_ASSERT_EQUAL_STRING("[ERRO] Use: set-now AAAA-MM-DD", run(f, "set-now sex").c_str());
+    TEST_ASSERT_TRUE(f.today == SimpleDate(2026, 12, 8));
 }
 
 std::string footer(Fixture &f) { return f.sm.build().rows[Screen::FOOTER].left; }
@@ -600,14 +620,14 @@ void test_edit_do_cursor_evento_e_nota() {
     f.key(InputType::RIGHT);  // Eventos: Prova (12 dias) vem antes de Ana (maio)
     f.key(InputType::DOWN);
     f.type("edit\n");
-    TEST_ASSERT_EQUAL_STRING("edit Prova | 2026-12-20", f.sm.line().c_str());
+    TEST_ASSERT_EQUAL_STRING("edit Prova | 20/12/2026", f.sm.line().c_str());
     f.key(InputType::BACK);
     f.key(InputType::DOWN);
     f.type("edit\n");
-    TEST_ASSERT_EQUAL_STRING("edit Ana | 05-03", f.sm.line().c_str());
+    TEST_ASSERT_EQUAL_STRING("edit Ana | 03/05", f.sm.line().c_str());
     f.key(InputType::BACK);
-    f.type("edit | 2026-12-09\n");  // aniversário só aceita MM-DD
-    TEST_ASSERT_EQUAL_STRING("[ERRO] Aniversario usa MM-DD.", footer(f).c_str());
+    f.type("edit | 2026-12-09\n");  // aniversário guarda só mês e dia
+    TEST_ASSERT_EQUAL_STRING("[OK] Aniversario #1 editado: 09/12", footer(f).c_str());
     f.type("abrir 1\n");  // nota aberta
     f.type("edit\n");
     TEST_ASSERT_EQUAL_STRING("edit Ideias | abc", f.sm.line().c_str());
@@ -851,5 +871,6 @@ int main() {
     RUN_TEST(test_ajuda_abre_rola_e_volta);
     RUN_TEST(test_ajuda_cabe_na_tela);
     RUN_TEST(test_ajuda_no_serial_alinhada);
+    RUN_TEST(test_atalhos_de_data_nos_comandos);
     return UNITY_END();
 }

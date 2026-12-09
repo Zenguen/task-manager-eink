@@ -9,6 +9,7 @@
 #include "NoteManager.h"
 #include "EventManager.h"
 #include "InputService.h"
+#include "DateParser.h"
 
 void setUp() {}
 void tearDown() {}
@@ -222,6 +223,81 @@ void test_entrada_sequencia_desconhecida_ignorada() {
     TEST_ASSERT_EQUAL('a', ev[0].ch);
 }
 
+// ---------- Spec 08: atalhos de data (hoje = qua 09/12/2026) ----------
+static SimpleDate pd(const char *txt, SimpleDate today = SimpleDate(2026, 12, 9)) {
+    SimpleDate out(0, 0, 0);
+    if (!DateParser::parse(txt, today, out)) return SimpleDate(0, 0, 0);
+    return out;
+}
+#define DATE_EQ(y, m, d, txt) TEST_ASSERT_TRUE_MESSAGE(pd(txt) == SimpleDate(y, m, d), txt)
+#define DATE_ERR(txt) TEST_ASSERT_TRUE_MESSAGE(pd(txt) == SimpleDate(0, 0, 0), txt)
+
+void test_atalhos_relativos() {
+    DATE_EQ(2026, 12, 9, "hoje");
+    DATE_EQ(2026, 12, 10, "amanha");
+    DATE_EQ(2026, 12, 10, "Amanhã");
+    DATE_EQ(2026, 12, 10, "  AMANHÃ ");
+    DATE_EQ(2026, 12, 11, "depois");
+    DATE_EQ(2026, 12, 12, "+3");
+    DATE_EQ(2026, 12, 12, "+3d");
+    DATE_EQ(2026, 12, 9, "+0");
+    DATE_EQ(2026, 12, 23, "+2s");
+    DATE_EQ(2027, 1, 9, "+1m");
+    DATE_EQ(2027, 12, 9, "+1a");
+    DATE_EQ(2027, 1, 8, "+30d");  // vira o ano
+    TEST_ASSERT_TRUE(pd("+1m", SimpleDate(2027, 1, 31)) == SimpleDate(2027, 2, 28));
+    TEST_ASSERT_TRUE(pd("+1m", SimpleDate(2028, 1, 31)) == SimpleDate(2028, 2, 29));
+    TEST_ASSERT_TRUE(pd("+1a", SimpleDate(2028, 2, 29)) == SimpleDate(2029, 2, 28));
+    TEST_ASSERT_TRUE(pd("+1m", SimpleDate(2026, 12, 15)) == SimpleDate(2027, 1, 15));
+}
+
+void test_atalhos_dia_da_semana() {
+    DATE_EQ(2026, 12, 11, "sex");
+    DATE_EQ(2026, 12, 16, "qua");  // hoje é quarta: vai para a próxima
+    DATE_EQ(2026, 12, 10, "qui");
+    DATE_EQ(2026, 12, 12, "sab");
+    DATE_EQ(2026, 12, 12, "SÁB");
+    DATE_EQ(2026, 12, 12, "sábado");
+    DATE_EQ(2026, 12, 13, "dom");
+    DATE_EQ(2026, 12, 14, "segunda-feira");
+    DATE_EQ(2026, 12, 15, "terça");
+    DATE_EQ(2026, 12, 15, "Terca-Feira");
+    DATE_EQ(2026, 12, 11, "sexta");
+}
+
+void test_atalhos_datas_fixas() {
+    DATE_EQ(2026, 12, 25, "25/12");
+    DATE_EQ(2026, 12, 9, "09/12");  // hoje ainda vale
+    DATE_EQ(2027, 3, 15, "15/03");  // já passou este ano
+    DATE_EQ(2027, 1, 5, "5/1");
+    DATE_EQ(2028, 2, 29, "29/02");  // próximo bissexto
+    DATE_EQ(2027, 3, 15, "15/03/2027");
+    DATE_EQ(2027, 3, 15, "15/3/27");
+    DATE_EQ(2026, 1, 1, "01/01/2026");  // data exata pode estar no passado
+    DATE_EQ(2027, 1, 15, "2027-01-15");
+    DATE_EQ(2027, 3, 15, "03-15");
+}
+
+void test_atalhos_erros() {
+    DATE_ERR("");
+    DATE_ERR("abc");
+    DATE_ERR("+");
+    DATE_ERR("+3x");
+    DATE_ERR("+ 3");
+    DATE_ERR("+1000");
+    DATE_ERR("31/04");
+    DATE_ERR("29/02/2027");
+    DATE_ERR("15/13");
+    DATE_ERR("1999-01-01");
+    DATE_ERR("15/03/1999");
+    DATE_ERR("15/03/202");
+    DATE_ERR("2027-02-30");
+    DATE_ERR("2027-01");
+    DATE_ERR("12345-01-01");
+    DATE_ERR("15/03 x");
+    DATE_ERR("sexta feira");
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_editar_nos_gerenciadores);
@@ -241,5 +317,9 @@ int main() {
     RUN_TEST(test_entrada_texto_e_enter);
     RUN_TEST(test_entrada_esc_sozinho);
     RUN_TEST(test_entrada_sequencia_desconhecida_ignorada);
+    RUN_TEST(test_atalhos_relativos);
+    RUN_TEST(test_atalhos_dia_da_semana);
+    RUN_TEST(test_atalhos_datas_fixas);
+    RUN_TEST(test_atalhos_erros);
     return UNITY_END();
 }

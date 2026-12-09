@@ -50,11 +50,19 @@ void requestRedraw(uint32_t delayMs, bool typing = false) {
     redrawPending = true;
 }
 
+bool typedSinceFull = false;  // houve redesenho de digitação (limpeza curta) desde a última completa
+
 void render() {
     redrawPending = false;
+    // Os restos da digitação no rodapé não saem com a parcial (medido na placa). Na primeira mudança
+    // depois de digitar (resposta do comando, Esc + navegação), vai a completa, que leva quase o
+    // mesmo tempo (~1,9 s contra ~1,8 s) e limpa tudo. Spec 07.
+    if (strongClear && typedSinceFull) forceFull = true;
+    if (!strongClear) typedSinceFull = true;
     Screen s = screens.build(battery);
     RefreshPolicy::Decision d = refreshPolicy.decide(s, forceFull);
     forceFull = false;
+    if (d.full) typedSinceFull = false;
     renderer.draw(s, d, !strongClear);  // só digitação: limpeza curta
     strongClear = false;
 }

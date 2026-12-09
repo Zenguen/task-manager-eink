@@ -36,13 +36,15 @@ AnsiInputParser serialInput;  // modo híbrido: setas/Enter/Esc/texto vindos do 
 
 bool redrawPending = false;
 bool forceFull = false;
+bool strongClear = false;  // algo além da digitação mudou: limpeza completa na parcial (spec 07)
 uint32_t redrawAt = 0;
 int battery = -1;
 uint32_t lastBatteryRead = 0;
 uint32_t lastClockCheck = 0;
 
 // Agenda um redesenho. O atraso junta várias mudanças seguidas num só refresh do e-paper.
-void requestRedraw(uint32_t delayMs) {
+void requestRedraw(uint32_t delayMs, bool typing = false) {
+    if (!typing) strongClear = true;
     uint32_t at = millis() + delayMs;
     if (!redrawPending || (int32_t)(at - redrawAt) < 0) redrawAt = at;
     redrawPending = true;
@@ -53,14 +55,15 @@ void render() {
     Screen s = screens.build(battery);
     RefreshPolicy::Decision d = refreshPolicy.decide(s, forceFull);
     forceFull = false;
-    renderer.draw(s, d);
+    renderer.draw(s, d, !strongClear);  // só digitação: limpeza curta
+    strongClear = false;
 }
 
 // Atrasos da spec 01, item 4
 void onChange(ScreenManager::Change c) {
     switch (c) {
     case ScreenManager::NAV:          requestRedraw(0); break;
-    case ScreenManager::TYPING:       requestRedraw(300); break;
+    case ScreenManager::TYPING:       requestRedraw(300, true); break;
     case ScreenManager::DATA:         requestRedraw(1000); break;
     case ScreenManager::FULL_REFRESH: forceFull = true; requestRedraw(0); break;
     case ScreenManager::SCREEN_TEST:  renderer.screenTest(); forceFull = true; requestRedraw(0); break;

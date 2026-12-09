@@ -70,34 +70,9 @@ public:
 
     struct Decision {
         bool full;
-        // Só o cursor ▶ mudou (e, no máximo, o texto da direita da linha 2 do cabeçalho, "2 de 5"):
-        // basta a coluna do cursor nas linhas em `rows` e, se headerRight, o canto direito da linha 2 (spec 07)
-        bool cursorOnly;
-        bool headerRight;
         std::vector<int> rows;  // linhas a redesenhar (vazio + !full = nada a fazer)
-        Decision() : full(false), cursorOnly(false), headerRight(false) {}
+        Decision() : full(false) {}
     };
-
-    // As linhas mudadas diferem só no cursor (ou na direita da linha 2 do cabeçalho)? Tira HEADER_2 de rows.
-    static bool onlyCursor(const Screen &a, const Screen &b, Decision &d) {
-        std::vector<int> cursorRows;
-        for (size_t i = 0; i < d.rows.size(); i++) {
-            const int r = d.rows[i];
-            Row x = a.rows[r];
-            if (r == Screen::HEADER_2) {
-                x.right = b.rows[r].right;
-                if (x != b.rows[r]) return false;
-                d.headerRight = true;
-                continue;
-            }
-            x.selected = b.rows[r].selected;
-            if (x != b.rows[r]) return false;
-            cursorRows.push_back(r);
-        }
-        if (cursorRows.empty()) { d.headerRight = false; return false; }  // só o cabeçalho: parcial normal
-        d.rows = cursorRows;
-        return true;
-    }
 
     Decision decide(const Screen &next, bool forceFull = false) {
         Decision d;
@@ -105,11 +80,6 @@ public:
         if (!d.full) {
             d.rows = diffRows(prev, next);
             if (d.rows.empty()) return d;
-            if (onlyCursor(prev, next, d)) {  // área pequena: não conta para a completa periódica
-                d.cursorOnly = true;
-                prev = next;
-                return d;
-            }
             if ((int)d.rows.size() > MAX_PARTIAL_ROWS || partials >= FULL_EVERY_N_PARTIALS) d.full = true;
         }
         if (d.full) {
